@@ -107,3 +107,28 @@ test("remote speaker: hands-free is refused while it is on, and a typed code ope
   expect(await page.evaluate(() => window.__vt.engine.micOn)).toBe(false);
   expect(await page.evaluate(() => window.__vt.remote.on)).toBe(false);
 });
+
+test("remote speaker: QR code, share button, steps, level and quality", async ({ context, page }) => {
+  await open(page, { init: () => {
+    navigator.share = async (d) => { window.__shared = d; };
+  } });
+  await micOn(page);
+  const link = await turnOnRemote(page);
+  await expect(page.locator(".qr")).toBeVisible();
+  await page.locator("#remote-share").click();
+  expect(await page.evaluate(() => window.__shared.url)).toBe(link);
+  await expect(page.locator('#remote-sheet [data-step="done"]')).toHaveCount(1);
+  const speaker = await context.newPage();
+  await speaker.goto(link + "&test=1");
+  await speaker.locator("#speaker-start").click();
+  await expect(speaker.locator('[data-step="done"]')).toHaveCount(3, { timeout: 15000 });
+  await expect(page.locator("#remote-quality")).toContainText("connection");
+  await expect(speaker.locator("#speaker-quality")).toContainText("ms there and back");
+  const level = () => speaker.evaluate(() => parseFloat(document.querySelector("#speaker-view").style.getPropertyValue("--level") || "0"));
+  await page.evaluate(() => window.__vt.engine.setTalk(true));
+  await expect.poll(level).toBeGreaterThan(0.1);
+  await page.evaluate(() => window.__vt.engine.setTalk(false));
+  await expect.poll(level, { timeout: 8000 }).toBeLessThan(0.05);
+  await page.locator("#remote-toggle").click();
+  expect(await page.evaluate(() => window.__vt.remote.quality)).toBe(null);
+});

@@ -119,6 +119,38 @@ export const BUILT_IN = [
     space: { delayMs: 180, feedback: 0.45, mix: 0.3 },
     gainDb: 0,
   }),
+  v("chipmunk", "Chipmunk", "🐿️", {
+    shifter: { pitchRatio: 1.9, formantRatio: 1.45, mode: "psola" },
+    tone: { lowShelfDb: -4, highShelfDb: 1, peakHz: 1000, peakDb: 0 },
+    gainDb: 1.3,
+  }),
+  v("troll", "Troll", "🧌", {
+    shifter: { pitchRatio: 0.68, formantRatio: 0.78, mode: "psola" },
+    ring: { hz: 24, mix: 0.25 },
+    crush: { rateHz: 9000, bits: 9, mix: 0.3 },
+    tone: { lowShelfDb: 3, highShelfDb: -3, peakHz: 700, peakDb: 2 },
+    gainDb: 3.1,
+  }),
+  v("gramophone", "Gramophone", "📯", {
+    shifter: { pitchRatio: 1.05, formantRatio: 1, mode: "granular" },
+    vibrato: { rateHz: 2, depthMs: 1.6 },
+    crush: { rateHz: 9000, bits: 7, mix: 0.6 },
+    tone: { lowShelfDb: -12, highShelfDb: -8, peakHz: 1400, peakDb: 4 },
+    gainDb: 0.6,
+  }),
+  v("mermaid", "Mermaid", "🧜", {
+    shifter: { pitchRatio: 1.25, formantRatio: 1.1, mode: "psola" },
+    vibrato: { rateHz: 4, depthMs: 0.9 },
+    tone: { lowShelfDb: -1, highShelfDb: -2, peakHz: 1000, peakDb: 0 },
+    space: { delayMs: 120, feedback: 0.4, mix: 0.22 },
+    gainDb: 1.9,
+  }),
+  v("bumblebee", "Bumblebee", "🐝", {
+    shifter: { pitchRatio: 1.45, formantRatio: 1.3, mode: "psola" },
+    ring: { hz: 110, mix: 0.45 },
+    vibrato: { rateHz: 11, depthMs: 0.5 },
+    gainDb: 6.0,
+  }),
 ];
 
 export const DEFAULT_FAVOURITES = ["normal", "mouse", "bear", "robot"];
@@ -137,6 +169,47 @@ export const RANGES = {
   space: { delayMs: [20, 400], feedback: [0, 0.7], mix: [0, 0.5] },
   gainDb: [-12, 12],
 };
+
+// Two or three plain words for how a voice sounds.
+export function describeVoice(p) {
+  const { pitchRatio: pitch, formantRatio: size, mode } = p.shifter;
+  const words = [];
+  if (pitch < 0.8) words.push("deep");
+  else if (pitch < 0.94) words.push("low");
+  else if (pitch >= 1.4) words.push("high");
+  else if (pitch > 1.1) words.push("bright");
+  if (mode === "psola" && size < 0.88) words.push("big");
+  else if (mode === "psola" && size > 1.12) words.push("small");
+  if (p.ring && p.ring.mix >= 0.15) words.push("buzzy");
+  if (p.crush && p.crush.mix >= 0.5) words.push("crackly");
+  if (p.whisper && p.whisper.mix >= 0.2) words.push("breathy");
+  if (p.space && p.space.mix >= 0.12) words.push("echoing");
+  if (p.vibrato && p.vibrato.depthMs >= 0.8) words.push("wobbly");
+  return words.length ? words.slice(0, 3) : ["natural"];
+}
+
+const FILTERS = {
+  all: () => true,
+  mine: (p) => !p.builtIn,
+  high: (p) => p.shifter.pitchRatio > 1.1,
+  deep: (p) => p.shifter.pitchRatio < 0.94,
+  effects: (p) => !!(p.ring || p.crush || p.whisper || p.space || p.vibrato),
+};
+
+// Voices matching a filter and every word typed, by name or description.
+export function filterVoices(list, { query = "", filter = "all" } = {}) {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  return list.filter((p) => {
+    const text = `${p.name} ${describeVoice(p).join(" ")}`.toLowerCase();
+    return (FILTERS[filter] || FILTERS.all)(p) && words.every((w) => text.includes(w));
+  });
+}
+
+export function sortVoices(list, order) {
+  if (order === "name") return [...list].sort((a, b) => a.name.localeCompare(b.name));
+  if (order === "pitch") return [...list].sort((a, b) => a.shifter.pitchRatio - b.shifter.pitchRatio);
+  return list;
+}
 
 const inRange = (x, [lo, hi]) => typeof x === "number" && Number.isFinite(x) && x >= lo && x <= hi;
 
@@ -265,6 +338,15 @@ export class VoiceLibrary {
     return true;
   }
 
+  // Move a starred voice earlier (-1) or later (+1).
+  moveFavourite(id, by) {
+    const from = this.favourites.indexOf(id);
+    const to = from + by;
+    if (from < 0 || to < 0 || to >= this.favourites.length) return;
+    this.favourites.splice(to, 0, ...this.favourites.splice(from, 1));
+    this.save();
+  }
+
   newId() {
     let id;
     do id = "my-" + Math.random().toString(36).slice(2, 8);
@@ -283,10 +365,28 @@ export class VoiceLibrary {
     return clean;
   }
 
+  // Returns what is needed to put the voice back with restore().
   remove(id) {
+    const gone = { preset: this.get(id), at: this.custom.findIndex((p) => p.id === id), star: this.favourites.indexOf(id) };
     this.custom = this.custom.filter((p) => p.id !== id);
     this.favourites = this.favourites.filter((f) => f !== id);
     if (!this.favourites.length) this.favourites = [...DEFAULT_FAVOURITES];
+    this.save();
+    return gone;
+  }
+
+  restore({ preset, at, star }) {
+    if (!preset || this.get(preset.id)) return;
+    this.custom.splice(at, 0, validatePreset(preset));
+    if (star >= 0 && this.favourites.length < MAX_FAVOURITES) this.favourites.splice(star, 0, preset.id);
+    this.save();
+  }
+
+  // Swap in everything from a backup.
+  replace(custom, favourites) {
+    this.custom = custom.map(validatePreset).filter((p, i, all) => !BUILT_IN.some((b) => b.id === p.id) && all.findIndex((q) => q.id === p.id) === i);
+    const favs = [...new Set(favourites)].filter((id) => this.get(id)).slice(0, MAX_FAVOURITES);
+    this.favourites = favs.length ? favs : [...DEFAULT_FAVOURITES];
     this.save();
   }
 }

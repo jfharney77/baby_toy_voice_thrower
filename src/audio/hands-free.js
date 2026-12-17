@@ -16,7 +16,7 @@ export const TRIP_TEXT =
   "Hands-free turned itself off because the toy's sound was looping back into the phone. Hold the button to talk, or move the toy further away and set hands-free up again.";
 
 export class HandsFreeController {
-  // context(): { volume, micId, presetBuiltIn }
+  // context(): { volume, micId, micGain, presetBuiltIn }
   constructor(engine, context) {
     this.engine = engine;
     this.context = context;
@@ -74,7 +74,7 @@ export class HandsFreeController {
         ambient: ambient.in, noiseIn: noise.in, noiseOut: noise.out, talkIn: talk.in, talkOut: talk.out,
       });
       const ctx = this.context();
-      this.cal = { ...result, volume: ctx.volume, micId: ctx.micId, presetWasCustom: !ctx.presetBuiltIn };
+      this.cal = { ...result, volume: ctx.volume, micId: ctx.micId, micGain: ctx.micGain, presetWasCustom: !ctx.presetBuiltIn };
       return this.cal;
     } catch (err) {
       this.engine.setCalibration("off");

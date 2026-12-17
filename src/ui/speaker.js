@@ -3,6 +3,8 @@
 // its Bluetooth speaker the way it does for music.
 
 import { h } from "./dom.js";
+import { linkSteps } from "./link-parts.js";
+import { LinkMeter, readStats } from "../remote/quality.js";
 import { RemoteLink, STATE_TEXT, showCode } from "../remote/link.js";
 
 function wavUrl(samples, rate = 24000) {
@@ -46,6 +48,25 @@ export function openSpeakerView(app, code, { onExit }) {
   const hear = h("button", { class: "pill primary big", type: "button", id: "speaker-hear", text: "Tap to hear", hidden: true });
   const test = h("button", { class: "pill", type: "button", id: "speaker-test", text: "Play a test sound" });
   const stop = h("button", { class: "pill quiet", type: "button", id: "speaker-stop", text: "Stop and go back" });
+  const steps = linkSteps();
+  const quality = h("p", { class: "muted", id: "speaker-quality" });
+  const meter = new LinkMeter(link);
+  meter.addEventListener("change", () => (quality.textContent = meter.quality ? `${meter.quality.text}.` : ""));
+  // The picture grows with the sound that arrives. The level comes from the
+  // connection's own statistics, so no second audio path is opened here.
+  let reading = false;
+  const levelTimer = setInterval(async () => {
+    if (reading || document.hidden) return;
+    let level = 0;
+    if (link.state === "connected" && link.pc) {
+      reading = true;
+      try {
+        level = readStats(await link.pc.getStats()).level || 0;
+      } catch {}
+      reading = false;
+    }
+    view.style.setProperty("--level", Math.min(1, Math.sqrt(level) * 1.8).toFixed(2));
+  }, 120);
   let started = false;
   let wakeLock = null;
   let silentUrl = null;
@@ -70,6 +91,7 @@ export function openSpeakerView(app, code, { onExit }) {
   const draw = () => {
     status.textContent = STATE_TEXT.speaker[link.state];
     view.dataset.state = link.state;
+    steps.draw(link.state);
     start.hidden = started && link.state !== "replaced" && link.state !== "off";
   };
   link.addEventListener("state", draw);
@@ -115,6 +137,7 @@ export function openSpeakerView(app, code, { onExit }) {
 
   stop.addEventListener("click", () => {
     document.removeEventListener("visibilitychange", onVisible);
+    clearInterval(levelTimer);
     link.stop();
     audio.srcObject = null;
     if (wakeLock) wakeLock.release().catch(() => {});
@@ -125,9 +148,11 @@ export function openSpeakerView(app, code, { onExit }) {
   });
 
   const view = h("section", { class: "speaker-view", id: "speaker-view", "aria-label": "Toy speaker" },
-    h("div", { class: "speaker-emoji", "aria-hidden": "true", text: "🔊" }),
+    h("div", { class: "speaker-art", "aria-hidden": "true" }, h("div", { class: "speaker-emoji", text: "🔊" })),
     h("h1", { text: "Toy speaker" }),
     status,
+    steps.el,
+    quality,
     h("div", { class: "stack speaker-actions" }, start, hear, test),
     h("p", { class: "muted", text: `Code ${showCode(code)}. Keep this page open with the screen on. The microphone on this device stays off.` }),
     stop,

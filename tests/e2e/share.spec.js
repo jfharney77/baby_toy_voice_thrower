@@ -1,0 +1,74 @@
+import { test, expect } from "@playwright/test";
+import { open } from "./helpers.js";
+
+const makeVoice = async (page) => {
+  await page.locator(".voice.more").click();
+  await page.locator("#voices-sheet .pill.primary").click();
+  await page.locator("#designer-sheet .pill.primary").click();
+};
+
+test("deleting a voice can be undone", async ({ page }) => {
+  await open(page);
+  await makeVoice(page);
+  await page.locator("#voices-sheet .pill.primary").click();
+  await page.getByRole("button", { name: "Delete" }).click();
+  expect(await page.evaluate(() => window.__vt.library.custom.length)).toBe(0);
+  await expect(page.locator(".toast")).toContainText("was deleted");
+  await page.locator(".toast button").click();
+  expect(await page.evaluate(() => [window.__vt.library.custom.length, window.__vt.preset().name])).toEqual([1, "My Normal"]);
+  await expect(page.locator(".toast")).toHaveCount(0);
+});
+
+test("messages replace each other, survive a closing sheet, and clear themselves", async ({ page }) => {
+  await open(page);
+  await page.locator("#settings-btn").click();
+  await page.evaluate(async () => {
+    const { toast } = await import("/src/ui/toast.js");
+    toast("One");
+    toast("Two", { ms: 1500 });
+  });
+  await expect(page.locator(".toast")).toHaveText("Two");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("body > .toast")).toHaveText("Two");
+  await expect(page.locator(".toast")).toHaveCount(0, { timeout: 3000 });
+});
+
+test("a shared voice link offers the voice, adds it, and leaves a clean address", async ({ page }) => {
+  await open(page, { init: () => {
+    navigator.share = async (d) => { window.__shared = d; };
+  } });
+  await page.locator(".voice.more").click();
+  await page.locator("#voices-sheet .pill.primary").click();
+  await page.locator("#designer-share").click();
+  const url = await page.evaluate(() => window.__shared.url);
+  expect(url).toContain("#voice=");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await page.evaluate((h) => (location.hash = h), new URL(url).hash);
+  await expect(page.locator("#shared-voice-sheet")).toContainText("My Normal");
+  expect(await page.evaluate(() => location.hash)).toBe("");
+  await page.locator("#shared-voice-sheet .pill.primary").click();
+  expect(await page.evaluate(() => window.__vt.library.custom.length)).toBe(1);
+  await page.evaluate(() => (location.hash = "#voice=VT1:rubbish"));
+  await expect(page.locator("#shared-voice-sheet")).toContainText("damaged");
+});
+
+test("a backup saved here loads again; a bad file changes nothing", async ({ page }) => {
+  page.on("dialog", (d) => d.accept());
+  await open(page);
+  await makeVoice(page);
+  await page.keyboard.press("Escape");
+  await page.locator("#settings-btn").click();
+  const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#backup-save").click()]);
+  const path = await download.path();
+  await page.evaluate(() => {
+    window.__vt.library.remove(window.__vt.library.custom[0].id);
+    window.__vt.selectVoice("bear");
+  });
+  await page.locator("#backup-file").setInputFiles({ name: "x.json", mimeType: "application/json", buffer: Buffer.from("{}") });
+  await expect(page.locator(".toast")).toContainText("not a Toy Voice backup");
+  expect(await page.evaluate(() => window.__vt.library.custom.length)).toBe(0);
+  await page.locator("#backup-file").setInputFiles(path);
+  await expect(page.locator(".toast")).toContainText("restored");
+  expect(await page.evaluate(() => [window.__vt.library.custom.length, window.__vt.preset().name])).toEqual([1, "My Normal"]);
+});

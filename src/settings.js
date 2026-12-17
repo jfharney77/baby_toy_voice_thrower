@@ -1,27 +1,81 @@
 // Small settings store in localStorage. Everything stays on the phone.
 
-const KEY = "vt.settings.v1";
-const DEFAULTS = { volume: 0.35, micId: null, voiceId: "normal", setupDone: false, loudnessDone: false, micWanted: true, remoteOn: false, remoteCode: "", speakerCode: "" };
+export const SETTINGS_KEY = "vt.settings.v1";
+
+const bool = (v) => typeof v === "boolean";
+const num = (lo, hi) => (v) => typeof v === "number" && Number.isFinite(v) && v >= lo && v <= hi;
+const text = (max) => (v) => typeof v === "string" && v.length <= max;
+const oneOf = (...list) => (v) => list.includes(v);
+const ids = (max) => (v) => Array.isArray(v) && v.length <= max && v.every((x) => typeof x === "string" && /^[a-z0-9-]{1,40}$/.test(x));
+const time = (v) => typeof v === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
+
+// name: [default, check]. A stored value that fails its check is ignored.
+const SCHEMA = {
+  volume: [0.35, num(0, 1)],
+  micId: [null, (v) => v === null || text(500)(v)],
+  voiceId: ["normal", text(40)],
+  setupDone: [false, bool],
+  loudnessDone: [false, bool],
+  micWanted: [true, bool],
+  remoteOn: [false, bool],
+  remoteCode: ["", text(12)],
+  speakerCode: ["", text(12)],
+  // Look
+  theme: ["auto", oneOf("auto", "light", "dark")],
+  dim: [false, bool],
+  accent: ["orange", oneOf("orange", "berry", "blue", "green", "violet")],
+  tint: [true, bool],
+  textScale: [1, oneOf(1, 1.15, 1.3)],
+  contrast: ["auto", oneOf("auto", "high")],
+  motion: ["auto", oneOf("auto", "reduced")],
+  // Talking
+  vibrate: [true, bool],
+  micGain: [1, num(0.5, 3)],
+  idleMinutes: [15, oneOf(0, 5, 15)],
+  wakeLock: [true, bool],
+  // Voices and sounds
+  recents: [[], ids(8)],
+  voiceSort: ["suggested", oneOf("suggested", "name", "pitch")],
+  starSounds: [[], ids(40)],
+  soundLevel: [1, num(0, 1)],
+  songRepeat: [false, bool],
+  songSpeed: ["normal", oneOf("slow", "normal", "fast")],
+  songInstrument: ["box", oneOf("box", "flute", "marimba")],
+  // Sound safety
+  maxVolume: [1, num(0.2, 1)],
+  quietOn: [false, bool],
+  quietFrom: ["19:30", time],
+  quietTo: ["07:00", time],
+  quietMax: [0.4, num(0.1, 1)],
+  talkCount: [0, num(0, 1e9)],
+  loudnessAsked: [false, bool],
+  welcomed: [false, bool],
+  // When each check was last finished, in milliseconds.
+  setupAt: [0, num(0, 1e15)],
+  loudnessAt: [0, num(0, 1e15)],
+  delayAt: [0, num(0, 1e15)],
+};
+
+export function cleanSettings(data) {
+  const out = {};
+  for (const [key, [fallback, ok]] of Object.entries(SCHEMA)) {
+    const v = data && typeof data === "object" ? data[key] : undefined;
+    out[key] = v !== undefined && ok(v) ? v : Array.isArray(fallback) ? [...fallback] : fallback;
+  }
+  return out;
+}
 
 export function loadSettings(storage = globalThis.localStorage) {
   try {
-    const data = JSON.parse(storage.getItem(KEY) || "{}");
-    const out = { ...DEFAULTS };
-    for (const k of Object.keys(DEFAULTS)) {
-      if (typeof data[k] === typeof DEFAULTS[k] || (DEFAULTS[k] === null && (data[k] === null || typeof data[k] === "string"))) {
-        out[k] = data[k];
-      }
-    }
-    out.volume = Math.min(1, Math.max(0, out.volume));
-    return out;
+    return cleanSettings(JSON.parse(storage.getItem(SETTINGS_KEY) || "{}"));
   } catch {
-    return { ...DEFAULTS };
+    return cleanSettings({});
   }
 }
 
 export function saveSettings(settings, storage = globalThis.localStorage) {
   try {
-    storage.setItem(KEY, JSON.stringify(settings));
+    storage.setItem(SETTINGS_KEY, JSON.stringify(settings));
   } catch {
     // Private mode or full storage: settings last for this visit only.
   }

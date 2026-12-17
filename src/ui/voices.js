@@ -1,16 +1,20 @@
-// Voice strip on the main screen, the full voice list, and the designer.
+// Voice strip on the main screen and the full voice list.
 
-import { h, openSheet, bindHold, copyText } from "./dom.js";
-import { RANGES, MAX_FAVOURITES, exportPreset, importPreset, validatePreset } from "../audio/voices.js";
+import { h, openSheet } from "./dom.js";
+import { chips, choice } from "./controls.js";
+import { rove } from "./rove.js";
+import { openDesigner } from "./designer.js";
+import { MAX_FAVOURITES, importPreset, describeVoice, filterVoices, sortVoices } from "../audio/voices.js";
 
 function voiceButton(preset, selected, onPick, role = "radio") {
   return h("button", {
     class: "voice", type: "button", role, dataset: { voice: preset.id },
     "aria-checked": role === "radio" ? String(selected) : null,
     "aria-pressed": role === "radio" ? null : String(selected),
-    "aria-label": `${preset.name} voice`,
+    "aria-label": `${preset.name} voice`, tabindex: role === "radio" ? (selected ? "0" : "-1") : null,
     onclick: () => onPick(preset),
-  }, h("span", { class: "emoji", text: preset.emoji, "aria-hidden": "true" }), h("span", { class: "name", text: preset.name }));
+  }, h("span", { class: "emoji", text: preset.emoji, "aria-hidden": "true" }), h("span", { class: "name", text: preset.name }),
+  role === "button" ? h("span", { class: "traits", text: describeVoice(preset).join(", ") }) : null);
 }
 
 export function renderVoiceStrip(app, el, onMore) {
@@ -23,42 +27,124 @@ export function renderVoiceStrip(app, el, onMore) {
   el.replaceChildren(
     ...ids.map((id) => app.library.get(id)).filter(Boolean).map((p) => voiceButton(p, p.id === current, (v) => app.selectVoice(v.id))),
     h("button", { class: "voice more", type: "button", "aria-label": "All voices", onclick: onMore },
-      h("span", { class: "emoji", text: "➕", "aria-hidden": "true" }), h("span", { class: "name", text: "More" }))
+      h("span", { class: "emoji", text: "➕", "aria-hidden": "true" }), h("span", { class: "name", text: "More" })),
+    h("button", { class: "voice dice", type: "button", id: "surprise", "aria-label": "Surprise me with a voice", onclick: () => {
+      const others = app.library.all().filter((p) => p.id !== app.preset().id);
+      app.selectVoice(others[Math.floor(Math.random() * others.length)].id);
+    } }, h("span", { class: "emoji", text: "🎲", "aria-hidden": "true" }), h("span", { class: "name", text: "Surprise" }))
   );
+  if (!el.dataset.watched) {
+    el.dataset.watched = "true";
+    rove(el, "[role=radio]", (btn) => app.selectVoice(btn.dataset.voice));
+    el.addEventListener("scroll", () => fadeEdges(el), { passive: true });
+    new ResizeObserver(() => fadeEdges(el)).observe(el);
+  }
+  // Bring the voice in use into view without moving the page.
+  const chosen = el.querySelector('[aria-checked="true"]');
+  if (chosen) {
+    const left = chosen.offsetLeft - el.offsetLeft;
+    if (left < el.scrollLeft + 20) el.scrollLeft = left - 24;
+    else if (left + chosen.offsetWidth > el.scrollLeft + el.clientWidth - 20) el.scrollLeft = left + chosen.offsetWidth - el.clientWidth + 24;
+  }
+  fadeEdges(el);
 }
+
+// Soft edges where there is more to scroll to.
+function fadeEdges(el) {
+  el.dataset.more = [el.scrollLeft > 4 ? "left" : "", el.scrollLeft + el.clientWidth < el.scrollWidth - 4 ? "right" : ""].join(" ").trim();
+}
+
+const FILTER_CHIPS = [["all", "All"], ["mine", "Mine"], ["high", "High"], ["deep", "Deep"], ["effects", "Effects"]];
 
 export function openVoices(app) {
   const grid = h("div", { class: "grid" });
-  const note = h("p", { class: "muted" });
-  const draw = () => {
-    const current = app.preset().id;
-    grid.replaceChildren(...app.library.all().map((p) => {
-      const btn = voiceButton(p, p.id === current, (v) => {
-        app.selectVoice(v.id);
+  const note = h("p", { class: "muted", role: "status" });
+  let filter = "all";
+  const search = h("input", { class: "text-input", type: "search", id: "voice-search", placeholder: "Search, such as bear or deep", "aria-label": "Search voices", oninput: () => draw() });
+  const filters = chips("Show", FILTER_CHIPS, filter, (v) => {
+    filter = v;
+    draw();
+  });
+
+  const order = choice("Order", [["suggested", "Suggested"], ["name", "By name"], ["pitch", "Low to high"]], app.settings.voiceSort, (v) => {
+    app.settings.voiceSort = v;
+    app.save();
+    draw();
+  }, { id: "voice-sort" });
+  const recent = h("div", { class: "recent", role: "group", "aria-label": "Recently used" });
+
+  const card = (p, current) => {
+    const btn = voiceButton(p, p.id === current, (v) => {
+      app.selectVoice(v.id);
+      draw();
+    }, "button");
+    const fav = h("button", {
+      class: "fav", type: "button", "aria-pressed": String(app.library.isFavourite(p.id)),
+      "aria-label": `Keep ${p.name} on the main screen`, text: "⭐",
+      onclick: (e) => {
+        e.stopPropagation();
+        const ok = app.library.toggleFavourite(p.id);
+        app.refresh();
         draw();
-      }, "button");
-      const fav = h("button", {
-        class: "fav", type: "button", "aria-pressed": String(app.library.isFavourite(p.id)),
-        "aria-label": `Keep ${p.name} on the main screen`, text: "⭐",
-        onclick: (e) => {
-          e.stopPropagation();
-          if (!app.library.toggleFavourite(p.id)) note.textContent = `The main screen holds up to ${MAX_FAVOURITES} voices. Remove a star first.`;
-          else note.textContent = "";
-          app.refresh();
-          draw();
-        },
-      });
-      return h("div", { style: "position:relative" }, btn, fav);
-    }));
-    editBtn.textContent = app.preset().builtIn ? "Make a voice from this one" : "Edit this voice";
+        if (!ok) note.textContent = `The main screen holds up to ${MAX_FAVOURITES} voices. Remove a star first.`;
+      },
+    });
+    return h("div", { class: "voice-cell" }, btn, fav);
   };
+
+  function draw() {
+    const current = app.preset();
+    const list = sortVoices(filterVoices(app.library.all(), { query: search.value, filter }), app.settings.voiceSort);
+    const used = app.settings.recents.map((id) => app.library.get(id)).filter(Boolean);
+    recent.replaceChildren(...used.map((p) => h("button", { class: "chip", type: "button", text: `${p.emoji} ${p.name}`, dataset: { recent: p.id }, onclick: () => {
+      app.selectVoice(p.id);
+      draw();
+    } })));
+    recent.hidden = used.length < 2 || !!search.value || filter !== "all";
+    grid.replaceChildren(...list.map((p) => card(p, current.id)));
+    if (!list.length && filter === "mine" && !search.value) {
+      grid.replaceChildren(h("div", { class: "empty" },
+        h("div", { class: "art", "aria-hidden": "true", text: "🎨" }),
+        h("p", { text: "You have not made a voice yet." }),
+        h("button", { class: "pill", type: "button", id: "first-voice", text: "Make one now", onclick: () => openDesigner(app, app.preset(), draw) })));
+    }
+    note.textContent = list.length || grid.children.length ? "" : "No voice matches.";
+    editBtn.textContent = current.builtIn ? "Make a voice from this one" : "Edit this voice";
+    copyBtn.hidden = !!current.builtIn;
+  }
+  const listenBtn = h("button", { class: "pill", type: "button", id: "voice-listen", text: "🔈 Listen", onclick: () => app.listen() });
   const editBtn = h("button", { class: "pill primary", type: "button", onclick: () => openDesigner(app, app.preset(), draw) });
+  const copyBtn = h("button", { class: "pill quiet", type: "button", id: "voice-copy", text: "Make a copy", onclick: () => openDesigner(app, app.preset(), draw, { copy: true }) });
+  const arrangeBtn = h("button", { class: "pill quiet", type: "button", id: "voice-arrange", text: "Arrange stars", onclick: () => openArrange(app) });
   const importBtn = h("button", { class: "pill quiet", type: "button", text: "Add from a code", onclick: () => openImport(app, draw) });
   draw();
   openSheet("Voices", [
     h("p", { class: "muted", text: "Tap a voice to use it. Starred voices stay on the main screen." }),
-    grid, note, h("div", { class: "row" }, editBtn, importBtn),
+    search, filters, recent, grid, note, order, h("div", { class: "row sticky" }, listenBtn, editBtn), h("div", { class: "row" }, copyBtn, arrangeBtn, importBtn),
   ], { id: "voices-sheet" });
+}
+
+// Order of the starred voices on the main screen.
+function openArrange(app) {
+  const list = h("div", { class: "stack" });
+  const draw = (focus = null) => {
+    const favs = app.library.favourites.map((id) => app.library.get(id)).filter(Boolean);
+    const move = (p, by, label, text, off) => h("button", {
+      class: "icon-btn", type: "button", text, disabled: off, "aria-label": `Move ${p.name} ${label}`,
+      onclick: () => {
+        app.library.moveFavourite(p.id, by);
+        app.refresh();
+        draw(`Move ${p.name} ${label}`);
+      },
+    });
+    list.replaceChildren(...favs.map((p, i) => h("div", { class: "card row arrange" },
+      h("span", { class: "emoji", "aria-hidden": "true", text: p.emoji }), h("span", { class: "grow name", text: p.name }),
+      move(p, -1, "earlier", "↑", i === 0), move(p, 1, "later", "↓", i === favs.length - 1))));
+    const again = focus && [...list.querySelectorAll("button")].find((b) => b.getAttribute("aria-label") === focus && !b.disabled);
+    if (again) again.focus();
+  };
+  draw();
+  openSheet("Arrange starred voices", [h("p", { class: "muted", text: "The first one here is the first on the main screen." }), list], { id: "arrange-sheet" });
 }
 
 function openImport(app, onDone) {
@@ -78,145 +164,4 @@ function openImport(app, onDone) {
       }
     } }),
   ], { id: "import-sheet" });
-}
-
-const STAGES = [
-  { key: "shifter", title: "Voice", always: true, fields: [
-    ["pitchRatio", "Pitch", 0.01, (v) => `${v.toFixed(2)}×`],
-    ["formantRatio", "Size of the creature", 0.01, (v) => (v < 0.97 ? "bigger" : v > 1.03 ? "smaller" : "same") + ` (${v.toFixed(2)})`],
-  ], defaults: { pitchRatio: 1, formantRatio: 1, mode: "psola" } },
-  { key: "ring", title: "Robot buzz", fields: [["hz", "Buzz speed", 1, (v) => `${v} Hz`], ["mix", "Amount", 0.01, pct]], defaults: { hz: 60, mix: 0.6 } },
-  { key: "vibrato", title: "Wobble", fields: [["rateHz", "Speed", 0.1, (v) => `${v.toFixed(1)} Hz`], ["depthMs", "Depth", 0.1, (v) => `${v.toFixed(1)} ms`]], defaults: { rateHz: 5, depthMs: 1 } },
-  { key: "crush", title: "Crunch", fields: [["rateHz", "Clarity", 100, (v) => `${(v / 1000).toFixed(1)} kHz`], ["bits", "Smoothness", 1, (v) => `${v} bits`], ["mix", "Amount", 0.01, pct]], defaults: { rateHz: 8000, bits: 8, mix: 1 } },
-  { key: "whisper", title: "Whisper", fields: [["mix", "Amount", 0.01, pct]], defaults: { mix: 0.5 } },
-  { key: "tone", title: "Tone", fields: [["lowShelfDb", "Bass", 0.5, dB], ["highShelfDb", "Treble", 0.5, dB], ["peakHz", "Middle at", 50, (v) => `${v} Hz`], ["peakDb", "Middle", 0.5, dB]], defaults: { lowShelfDb: 0, highShelfDb: 0, peakHz: 1000, peakDb: 0 } },
-  { key: "space", title: "Echo", fields: [["delayMs", "Gap", 5, (v) => `${v} ms`], ["feedback", "Repeats", 0.01, pct], ["mix", "Amount", 0.01, pct]], defaults: { delayMs: 120, feedback: 0.3, mix: 0.2 } },
-];
-function pct(v) { return `${Math.round(v * 100)}%`; }
-function dB(v) { return `${v > 0 ? "+" : ""}${v} dB`; }
-
-const EMOJI = ["🎭", "🧸", "🐰", "🦊", "🐼", "🐸", "🦄", "🐙", "🦖", "👾", "🧚", "🤖", "👻", "🐲", "🦁", "🐧"];
-
-export function openDesigner(app, source, onDone = () => {}) {
-  const editing = !source.builtIn;
-  const draft = JSON.parse(JSON.stringify(source));
-  draft.builtIn = false;
-  if (!editing) {
-    draft.id = app.library.newId();
-    draft.name = `My ${source.name}`.slice(0, 24);
-  }
-  const original = app.preset();
-  const apply = () => app.engine.setPreset(draft);
-  const msg = h("p", { class: "muted" });
-
-  const stageCards = STAGES.map((stage) => {
-    const fields = h("div", { class: "stack" });
-    const drawFields = () => {
-      fields.replaceChildren();
-      const values = draft[stage.key];
-      if (!values) return;
-      for (const [key, label, step, fmt] of stage.fields) {
-        const [min, max] = RANGES[stage.key][key];
-        const out = h("output", { text: fmt(values[key]) });
-        const input = h("input", {
-          type: "range", min: String(min), max: String(max), step: String(step), value: String(values[key]),
-          "aria-label": `${stage.title}: ${label}`, dataset: { field: `${stage.key}.${key}` },
-          oninput: () => {
-            values[key] = Math.min(max, Math.max(min, Number(input.value)));
-            out.textContent = fmt(values[key]);
-            apply();
-          },
-        });
-        fields.append(h("label", { class: "field" }, h("span", {}, label, out), input));
-      }
-      if (stage.key === "shifter") {
-        const select = h("select", { "aria-label": "Pitch method", onchange: () => { values.mode = select.value; apply(); } },
-          h("option", { value: "psola", text: "Natural (keeps the creature's size separate)" }),
-          h("option", { value: "granular", text: "Simple (size follows pitch)" }));
-        select.value = values.mode;
-        fields.append(h("label", { class: "field" }, h("span", { text: "Method" }), select));
-      }
-    };
-    const toggle = stage.always ? null : h("input", {
-      type: "checkbox", checked: !!draft[stage.key], "aria-label": `${stage.title} on`, dataset: { stage: stage.key },
-      onchange: () => {
-        draft[stage.key] = toggle.checked ? { ...stage.defaults } : null;
-        drawFields();
-        apply();
-      },
-    });
-    drawFields();
-    return h("div", { class: "card" },
-      h("div", { class: "stage-head" }, h("h3", { text: stage.title }), toggle ? h("label", { class: "check" }, toggle, "On") : null),
-      fields);
-  });
-
-  const name = h("input", { class: "text-input", type: "text", maxlength: "24", value: draft.name, "aria-label": "Voice name" });
-  const emoji = h("select", { "aria-label": "Picture" }, ...[...new Set([draft.emoji, ...EMOJI])].map((e) => h("option", { value: e, text: e })));
-  emoji.value = draft.emoji;
-
-  const talk = h("button", { class: "mini-talk", type: "button", "aria-pressed": "false", text: "Hold to try it" });
-  bindHold(talk, {
-    onDown: async () => {
-      if (!(await app.ensureMic())) return;
-      app.engine.setTalk(true);
-      talk.setAttribute("aria-pressed", "true");
-    },
-    onUp: () => {
-      app.engine.setTalk(false);
-      talk.setAttribute("aria-pressed", "false");
-    },
-  });
-
-  let saved = false;
-  const save = () => {
-    try {
-      draft.name = name.value.trim();
-      draft.emoji = emoji.value;
-      const clean = app.library.put(validatePreset(draft));
-      saved = true;
-      app.selectVoice(clean.id);
-      onDone();
-      sheet.close();
-    } catch (err) {
-      msg.textContent = err.message;
-    }
-  };
-
-  const actions = h("div", { class: "row" },
-    h("button", { class: "pill primary", type: "button", text: editing ? "Save" : "Save as new voice", onclick: save }),
-    h("button", { class: "pill quiet", type: "button", text: "Reset", onclick: () => {
-      for (const k of ["shifter", "ring", "vibrato", "crush", "whisper", "tone", "space"]) draft[k] = JSON.parse(JSON.stringify(source[k]));
-      apply();
-      sheet.close();
-      openDesigner(app, source, onDone);
-    } }),
-    h("button", { class: "pill quiet", type: "button", text: "Copy code", onclick: async () => {
-      try {
-        const code = exportPreset({ ...draft, name: name.value.trim() || "Voice", emoji: emoji.value });
-        msg.textContent = (await copyText(code)) ? "Voice code copied. Paste it on another phone under Voices, Add from a code." : code;
-      } catch (err) {
-        msg.textContent = err.message;
-      }
-    } }),
-    editing ? h("button", { class: "pill quiet", type: "button", text: "Delete", onclick: () => {
-      app.library.remove(draft.id);
-      saved = true;
-      app.selectVoice("normal");
-      onDone();
-      sheet.close();
-    } }) : null
-  );
-
-  apply();
-  const sheet = openSheet(editing ? "Edit voice" : "Make a voice", [
-    h("div", { class: "row" }, h("div", { style: "flex:1" }, name), h("div", { style: "width:84px" }, emoji)),
-    ...stageCards, msg, actions, talk,
-  ], {
-    id: "designer-sheet",
-    onClose: () => {
-      app.engine.setTalk(false);
-      if (!saved) app.engine.setPreset(original);
-    },
-  });
 }

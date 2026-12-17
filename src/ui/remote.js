@@ -2,6 +2,8 @@
 // voice play on another one, or make this device the speaker.
 
 import { h, openSheet, copyText } from "./dom.js";
+import { linkSteps, qrCode } from "./link-parts.js";
+import { shareLink } from "./share.js";
 import { STATE_TEXT, cleanCode, validCode, showCode, speakerLink, remoteAvailable } from "../remote/link.js";
 
 export function openRemote(app) {
@@ -19,6 +21,10 @@ export function openRemote(app) {
     copy.textContent = (await copyText(link.value)) ? "Copied" : "Could not copy";
     setTimeout(() => (copy.textContent = "Copy link"), 1500);
   } });
+  const share = navigator.share ? h("button", { class: "pill", type: "button", id: "remote-share", text: "Share link", onclick: () => shareLink("Toy speaker", link.value) }) : null;
+  const qr = h("div", { class: "qr-holder" });
+  const steps = linkSteps();
+  const quality = h("p", { class: "muted", id: "remote-quality" });
   const renew = h("button", { class: "pill quiet", type: "button", text: "New code", onclick: () => {
     if (confirm("Make a new code? The speaker device will need the new link.")) remote.renew();
   } });
@@ -35,17 +41,25 @@ export function openRemote(app) {
     toggle.disabled = false;
   } });
   const details = h("div", { class: "stack" },
-    h("p", { class: "muted", text: "On the device that sits with the toy: connect it to the toy's speaker, open this link, and tap Start. Or open this app there, go to Settings, Remote speaker, and type the code." }),
-    code, link, h("div", { class: "row" }, copy, renew));
+    h("p", { class: "muted", text: "On the device that sits with the toy: connect it to the toy's speaker, point its camera at this code, and tap Start. Or open this app there, go to Settings, Remote speaker, and type the letters." }),
+    qr, code, link, h("div", { class: "row" }, copy, share, renew));
 
   const draw = () => {
     status.textContent = remote.on ? STATE_TEXT.talker[remote.state] : "Off. Sound plays on this device.";
     status.dataset.state = remote.state;
     toggle.textContent = remote.on ? "Turn off" : "Turn on";
     details.hidden = !remote.on;
+    steps.el.hidden = !remote.on;
+    steps.draw(remote.state);
+    quality.textContent = remote.quality ? `${remote.quality.text}.` : "";
+    quality.hidden = !remote.quality;
     if (remote.on) {
       code.textContent = showCode(remote.code);
-      link.value = speakerLink(remote.code);
+      const url = speakerLink(remote.code);
+      if (link.value !== url) {
+        link.value = url;
+        qr.replaceChildren(qrCode(url));
+      }
     }
   };
   remote.addEventListener("change", draw);
@@ -65,7 +79,7 @@ export function openRemote(app) {
 
   const sheet = openSheet("Remote speaker", [
     h("p", { text: "Talk on one device and have the toy's voice play on another, anywhere with an internet connection." }),
-    h("div", { class: "card" }, h("h3", { text: "Talk from this device" }), status, h("div", { class: "row" }, toggle), details),
+    h("div", { class: "card" }, h("h3", { text: "Talk from this device" }), status, steps.el, quality, h("div", { class: "row" }, toggle), details),
     h("div", { class: "card" },
       h("h3", { text: "Use this device as the speaker" }),
       h("p", { class: "muted", text: "This device plays the voice and keeps its own microphone off." }),

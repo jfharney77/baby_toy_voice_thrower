@@ -8,12 +8,28 @@ import { HandsFreeController, TRIP_TEXT } from "./audio/hands-free.js";
 import { listMics, micErrorMessage, micSupported } from "./audio/devices.js";
 import { pickPreferredMic, looksBluetooth, assessRoute } from "./audio/route-check.js";
 import { loadSettings, saveSettings } from "./settings.js";
-import { $, bindHold } from "./ui/dom.js";
+import { $, bindHold, fillRange } from "./ui/dom.js";
 import { renderVoiceStrip, openVoices } from "./ui/voices.js";
-import { openSoundboard } from "./ui/soundboard.js";
-import { openSettings, openSetupCheck, openHandsFreeSetup } from "./ui/settings.js";
+import { openSoundboard, renderQuickSounds, renderNowPlaying } from "./ui/soundboard.js";
+import { openSettings, openSetupCheck, openHandsFreeSetup, openLoudness } from "./ui/settings.js";
 import { openSpeakerView } from "./ui/speaker.js";
 import { RemoteTalker } from "./remote/talker.js";
+import { applyLook, watchLook, tintTalk } from "./ui/look.js";
+import { Wave } from "./ui/wave.js";
+import { Latch } from "./ui/latch.js";
+import { bindKeys } from "./ui/keys.js";
+import { openVoiceFromAddress } from "./ui/share.js";
+import { toast } from "./ui/toast.js";
+import { ToyBox } from "./profiles.js";
+import { renderToys } from "./ui/toys.js";
+import { Awake, registerWorker } from "./pwa.js";
+import { MicWatch } from "./audio/mic-watch.js";
+import { ChildLock } from "./ui/child-lock.js";
+import { volumeCap, inQuietHours } from "./quiet-hours.js";
+import { announce } from "./ui/announce.js";
+import { linkTabs } from "./tabs.js";
+import { watchOutputs } from "./audio/output-watch.js";
+import { openWelcome } from "./ui/welcome.js";
 import { STATE_TEXT, cleanCode, validCode, remoteAvailable } from "./remote/link.js";
 
 const params = new URLSearchParams(location.search);
@@ -21,28 +37,96 @@ const TEST = params.has("test");
 
 const settings = loadSettings();
 const library = new VoiceLibrary(localStorage);
+const toys = new ToyBox(localStorage, { voiceId: library.get(settings.voiceId) ? settings.voiceId : "normal", volume: settings.volume });
 const engine = new Engine({ loopDelayMs: TEST ? Number(params.get("loop") || 0) : 0 });
 
 const els = {
   talk: $("#talk"), talkLabel: $("#talk-label"), talkEmoji: $("#talk-emoji"), hint: $("#hint"),
-  strip: $("#voice-strip"), volume: $("#volume"), handsfree: $("#handsfree"),
+  strip: $("#voice-strip"), volume: $("#volume"), volumeOut: $("#volume-out"), handsfree: $("#handsfree"),
   banner: $("#banner"), bannerText: $("#banner-text"), bannerAction: $("#banner-action"), bannerClose: $("#banner-close"),
-  wake: $("#wake"),
+  wake: $("#wake"), quick: $("#quick-sounds"), now: $("#now-playing"), toys: $("#toys"), volumeNote: $("#volume-note"), dim: $("#dim-btn"), mic: $("#mic-pill"), micText: $("#mic-text"),
 };
 
 const app = {
-  engine, library, settings, soundboard: null, handsFree: null, test: TEST,
+  engine, library, settings, toys, soundboard: null, handsFree: null, test: TEST,
   save: () => saveSettings(settings),
   preset: () => library.get(settings.voiceId) || library.get("normal"),
   banner, clearBanner, ensureEngine, ensureMic, selectVoice, refresh, setMicWanted, openSpeaker,
+  setMicGain: (v) => {
+    settings.micGain = v;
+    app.save();
+    engine.setMicGain(v);
+    if (app.handsFree.revalidate()) toast("Hands-free was switched off. Set it up again at this sensitivity.", { ms: 6000 });
+    refresh();
+  },
+  now: () => new Date(),
+  volumeCap: () => volumeCap(settings, app.now()),
+  // Sends the volume to the engine, held to the cap, and redraws the slider.
+  applyVolume: ({ ramp = 0.03 } = {}) => {
+    engine.setVolume(settings.volume, { cap: app.volumeCap(), ramp });
+    showVolume();
+    if (app.handsFree.revalidate()) {
+      banner("Hands-free was switched off because the volume went up. Set it up again at this volume.", { label: "Set up", run: () => openHandsFreeSetup(app) });
+      refresh();
+    }
+  },
+  selectToy: (id) => {
+    const toy = toys.select(id);
+    if (!toy) return;
+    settings.volume = toy.volume;
+    app.applyVolume({ ramp: 0.4 });
+    selectVoice(library.get(toy.voiceId) ? toy.voiceId : "normal");
+  },
+  restore: ({ settings: next, voices, stars, toys: box }) => {
+    app.handsFree.disable();
+    if (box) toys.replace(box.list, box.active);
+    library.replace(voices, stars);
+    Object.assign(settings, next);
+    if (!library.get(settings.voiceId)) settings.voiceId = "normal";
+    app.save();
+    engine.setPreset(app.preset());
+    app.applyVolume();
+    app.applySounds();
+    engine.setMicGain(settings.micGain);
+    app.look();
+  },
+  applySounds: () => {
+    if (!app.soundboard) return;
+    app.soundboard.setLevel(settings.soundLevel);
+    app.soundboard.options = { repeat: settings.songRepeat, speed: { slow: 0.75, normal: 1, fast: 1.3 }[settings.songSpeed], instrument: settings.songInstrument };
+  },
+  playSound: async (id) => {
+    try {
+      await ensureEngine();
+      app.soundboard.tap(id);
+    } catch (err) {
+      banner(err.message);
+    }
+  },
+  // Hear the voice in use without the microphone.
+  listen: async () => {
+    if (app.handsFree.enabled) return toast("Turn hands-free off to listen to voices.");
+    try {
+      await ensureEngine();
+      if (app.soundboard) app.soundboard.duck();
+      await engine.preview();
+    } catch (err) {
+      banner(err.message);
+    }
+  },
+  look: () => {
+    applyLook(settings);
+    refresh();
+  },
 };
 
 app.remote = new RemoteTalker({ engine, settings, save: app.save, iceServers: TEST ? [] : undefined });
 app.remote.addEventListener("change", refresh);
 
 app.handsFree = new HandsFreeController(engine, () => ({
-  volume: settings.volume,
+  volume: Math.min(settings.volume, app.volumeCap()), // as heard, so a cap that lifts asks for a new setup
   micId: engine.mic ? engine.mic.facts.micId : null,
+  micGain: settings.micGain,
   presetBuiltIn: !!app.preset().builtIn,
 }));
 
@@ -73,9 +157,16 @@ async function ensureEngine() {
   const first = !engine.ready;
   await engine.start();
   if (first) {
-    engine.setVolume(settings.volume);
+    app.applyVolume();
     engine.setPreset(app.preset());
+    engine.setMicGain(settings.micGain);
     app.soundboard = new Soundboard(engine.ctx, engine.output.bus);
+    app.applySounds();
+    app.soundboard.addEventListener("change", () => {
+      renderQuickSounds(app, els.quick);
+      renderNowPlaying(app, els.now);
+      awake.update();
+    });
     if (settings.remoteOn && remoteAvailable() && !app.remote.on) app.remote.start();
   }
   refresh();
@@ -99,6 +190,9 @@ async function ensureMic({ deviceId = settings.micId } = {}) {
         if (better && better !== facts.micId) facts = await engine.startMic(better);
       }
       clearBanner();
+      app.lastUse = Date.now();
+      tabs.micOn();
+      watchSpeakers();
       const route = assessRoute({ ...engine.facts() });
       if (route.callModeSuspected || route.bluetoothMic) {
         banner(route.warnings[0].text, { label: "Check setup", run: () => openSetupCheck(app) });
@@ -137,15 +231,70 @@ engine.addEventListener("trip", () => {
   refresh();
 });
 engine.addEventListener("state", refresh);
-engine.addEventListener("talk", refresh);
+
+// After a few talks, offer the loudness check once if it has not been done.
+function remindLoudness() {
+  if (settings.loudnessDone || settings.loudnessAsked) return;
+  settings.talkCount++;
+  if (settings.talkCount >= 3) {
+    settings.loudnessAsked = true;
+    banner("The toy sits close to your child's ear. Take a moment to set a safe loudness.", { label: "Set loudness", run: () => openLoudness(app) });
+  }
+  app.save();
+}
+
+const awake = new Awake(() => settings.wakeLock && (engine.micOn || (!!app.soundboard && app.soundboard.anyPlaying)));
+const latch = new Latch(engine, refresh);
+app.latch = latch;
+engine.addEventListener("talk", (e) => {
+  if (settings.vibrate && navigator.vibrate) navigator.vibrate(e.detail ? 18 : [18, 60, 18]);
+  app.lastUse = Date.now();
+  if (!e.detail) remindLoudness();
+  refresh();
+});
+
+// --- Microphone left open, shouted into, or hearing nothing ---
+
+app.lastUse = Date.now();
+app.checkIdle = () => {
+  if (!settings.idleMinutes || !engine.micOn || engine.talking || app.handsFree.enabled || document.querySelector("dialog[open]")) return;
+  if (Date.now() - app.lastUse < settings.idleMinutes * 60000) return;
+  engine.stopMic();
+  refresh();
+  toast("The microphone was turned off because it was not in use.", { ms: 8000 });
+};
+setInterval(app.checkIdle, 10000);
+
+const watch = new MicWatch();
+let watchSkip = 0;
+let micState = "ok";
+function watchMic() {
+  if (++watchSkip < 3) return;
+  watchSkip = 0;
+  // A test loop has no raw microphone to look at.
+  const talking = engine.talking && !engine.loopDelayMs;
+  const next = watch.update(talking ? engine.rawPeak() : 0, talking, performance.now());
+  if (next === micState) return;
+  if (micState === "silent" && els.bannerText.textContent === NOT_HEARD) clearBanner();
+  micState = next;
+  if (next === "silent") banner(NOT_HEARD, { label: "Check it", run: () => openSetupCheck(app) });
+  refresh();
+}
+const NOT_HEARD = "The microphone is not picking anything up. It may be covered or muted.";
+const MIC_HINTS = { loud: "That's very loud. Hold the phone further away.", silent: "I cannot hear you." };
 
 let levelShown = 0;
 engine.addEventListener("status", () => {
+  watchMic();
   const live = engine.talking || (app.handsFree.enabled && engine.gateOpen);
   const target = live ? Math.min(1, Math.sqrt(engine.level) * 2.2) : 0;
   levelShown += (target - levelShown) * 0.6;
+  if (levelShown < 0.005) levelShown = 0;
+  els.talk.classList.toggle("hot", levelShown > 0.85);
   els.talk.style.setProperty("--level", levelShown.toFixed(3));
   const open = app.handsFree.enabled && engine.gateOpen;
+  // Calm sounds step back for the voice, however it was started or stopped.
+  if (app.soundboard && (engine.talking || open) !== app.soundboard.talking) app.soundboard.setTalking(engine.talking || open);
   if (open !== els.talk.classList.contains("live")) refresh();
 });
 
@@ -153,6 +302,10 @@ engine.addEventListener("status", () => {
 
 const hold = bindHold(els.talk, {
   onDown: async () => {
+    if (latch.on) {
+      latch.release();
+      return;
+    }
     if (app.handsFree.enabled) {
       app.handsFree.setMuted(!app.handsFree.muted);
       refresh();
@@ -170,7 +323,10 @@ const hold = bindHold(els.talk, {
     if (app.soundboard) app.soundboard.duck();
     engine.setTalk(true);
   },
-  onUp: () => engine.setTalk(false),
+  onMove: (dx, dy) => latch.moved(dx, dy),
+  onUp: () => {
+    if (!latch.on) engine.setTalk(false);
+  },
 });
 
 function refresh() {
@@ -188,11 +344,23 @@ function refresh() {
     emoji = "🎤";
   } else if (hf) {
     label = app.handsFree.muted ? "Muted. Tap to listen" : engine.gateOpen ? "Speaking" : "Listening. Tap to mute";
-  } else if (engine.talking) label = "Talking";
+  } else if (latch.on) label = latch.label;
+  else if (engine.talking) label = "Talking";
+  t.classList.toggle("talking", engine.talking);
+
+  const mic = !micOn ? "off" : engine.talking || (hf && !app.handsFree.muted) ? "live" : "ready";
+  if ((els.mic.dataset.state === "off") !== (mic === "off")) announce(mic === "off" ? "Microphone off" : "Microphone on");
+  if (latch.on !== t.classList.contains("latched")) announce(latch.on ? "Locked on. Press Talk to stop." : "Talking stopped");
+  t.classList.toggle("latched", latch.on);
+  els.mic.dataset.state = mic;
+  els.micText.textContent = `Mic ${mic}`;
+  tintTalk(t, app.preset(), settings, micOn && !hf);
+  els.dim.setAttribute("aria-pressed", String(settings.dim));
   els.talkLabel.textContent = label;
   els.talkEmoji.textContent = emoji;
   const remote = app.remote.on;
-  els.hint.textContent = remote && app.remote.state !== "connected"
+  els.hint.dataset.warn = String(micState !== "ok");
+  els.hint.textContent = MIC_HINTS[micState] || (remote && app.remote.state !== "connected"
     ? `Remote speaker: ${STATE_TEXT.talker[app.remote.state]}`
     : !micOn
       ? remote
@@ -200,17 +368,23 @@ function refresh() {
         : "The toy speaks through whichever Bluetooth speaker your phone is connected to."
       : hf
         ? "Speak close to the phone. The toy talks when you do."
-        : `Hold the button and speak. ${app.preset().name} voice${remote ? ", playing on your remote speaker" : ""}.`;
+        : `Hold the button and speak. ${app.preset().name} voice${remote ? ", playing on your remote speaker" : ""}.`);
   els.hint.dataset.remote = remote ? app.remote.state : "";
   els.handsfree.setAttribute("aria-checked", String(hf));
   els.wake.hidden = !(engine.ready && !engine.running && !document.hidden);
+  awake.update();
+  renderToys(app, els.toys);
+  renderQuickSounds(app, els.quick);
   renderVoiceStrip(app, els.strip, () => openVoices(app));
 }
 
 function selectVoice(id) {
   if (!library.get(id)) return;
+  if (id !== settings.voiceId) announce(`${library.get(id).name} voice`);
   settings.voiceId = id;
+  settings.recents = [id, ...settings.recents.filter((r) => r !== id && library.get(r))].slice(0, 4);
   app.save();
+  toys.update(toys.activeId, { voiceId: id, volume: settings.volume });
   engine.setPreset(app.preset());
   if (app.handsFree.revalidate()) banner("Hands-free was switched off because the voice changed. Set it up again to use it with this voice.");
   refresh();
@@ -218,15 +392,29 @@ function selectVoice(id) {
 
 // --- Volume, hands-free, sheets ---------------------------------------------
 
-els.volume.value = String(settings.volume);
+function showVolume() {
+  const shown = Math.min(settings.volume, app.volumeCap());
+  els.volume.max = String(settings.maxVolume);
+  els.volume.value = String(shown);
+  els.volumeOut.textContent = `${Math.round(shown * 100)}%`;
+  fillRange(els.volume);
+  const loud = shown > 0.75;
+  els.volume.closest(".volume").classList.toggle("loud", loud);
+  const note = loud ? "Loud. Check it with the toy at your own ear." : inQuietHours(settings, app.now()) ? `Quiet hours until ${settings.quietTo}: up to ${Math.round(app.volumeCap() * 100)}%.` : "";
+  if (els.volumeNote.textContent !== note) els.volumeNote.textContent = note;
+}
+// Quiet hours begin and end while the app is open.
+app.checkQuiet = () => {
+  if (engine.output && engine.output.cap !== app.volumeCap()) app.applyVolume({ ramp: 1 });
+  else showVolume();
+};
+setInterval(app.checkQuiet, 20000);
+showVolume();
 els.volume.addEventListener("input", () => {
-  settings.volume = Number(els.volume.value);
-  engine.setVolume(settings.volume);
+  settings.volume = Math.min(Number(els.volume.value), app.volumeCap());
+  app.applyVolume();
   app.save();
-  if (app.handsFree.revalidate()) {
-    banner("Hands-free was switched off because the volume went up. Set it up again at this volume.", { label: "Set up", run: () => openHandsFreeSetup(app) });
-    refresh();
-  }
+  toys.update(toys.activeId, { volume: settings.volume });
 });
 
 els.handsfree.addEventListener("click", async () => {
@@ -255,6 +443,18 @@ $("#sounds-btn").addEventListener("click", async () => {
   }
 });
 $("#settings-btn").addEventListener("click", () => openSettings(app));
+const lock = new ChildLock($("#lock-btn"), [$(".top"), els.dim, els.mic, els.toys, els.banner, $(".voices"), els.quick, $(".controls")]);
+app.lock = lock;
+bindKeys({
+  active: () => !$("#app").hidden && !lock.on,
+  press: () => hold.press(),
+  release: () => hold.release(),
+  pickVoice: (i) => {
+    const btn = els.strip.querySelectorAll("[data-voice]")[i];
+    if (btn) selectVoice(btn.dataset.voice);
+  },
+  openSounds: () => $("#sounds-btn").click(),
+});
 
 // --- Sleeping and waking -----------------------------------------------------
 
@@ -312,9 +512,66 @@ function openSpeaker(code) {
   });
 }
 
-refresh();
+els.dim.addEventListener("click", () => {
+  settings.dim = !settings.dim;
+  app.save();
+  app.look();
+});
+new Wave($("#wave"), engine);
+watchLook(settings);
+app.look();
 
 const bootSpeaker = cleanCode(params.get("speaker")) || settings.speakerCode;
 if (validCode(bootSpeaker) && remoteAvailable()) openSpeaker(bootSpeaker);
 
+// --- Other tabs, lost speakers, old browsers and surprises ---
+
+const tabs = linkTabs({
+  settings, library, toys,
+  onMicElsewhere: () => {
+    if (!engine.micOn || engine.loopDelayMs) return;
+    app.handsFree.disable();
+    engine.stopMic();
+    banner("The microphone moved to another tab with this app open.", { label: "Use it here", run: () => ensureMic() });
+    refresh();
+  },
+  onChange: () => {
+    engine.setPreset(app.preset());
+    engine.setMicGain(settings.micGain);
+    app.applyVolume();
+    app.applySounds();
+    app.look();
+  },
+});
+
+// Device names are hidden until the microphone has been allowed.
+let watchingSpeakers = false;
+function watchSpeakers() {
+  if (watchingSpeakers) return;
+  watchingSpeakers = true;
+  watchOutputs((name) => {
+    if (app.remote.on) return;
+    if (app.soundboard) app.soundboard.stopAll();
+    banner(`${name} disconnected. Sound may now come from this device.`);
+  });
+}
+
+if (!window.AudioContext || !window.AudioWorkletNode) banner("This browser cannot run the voice changer. Try a current version of Safari or Chrome.");
+else if (!micSupported() && !engine.loopDelayMs) banner("The microphone does not work here because the page is not secure, or the browser blocks it. Sounds still work. To talk, open the app over HTTPS.");
+
+let surprised = false;
+function surprise(e) {
+  const text = String((e.reason && e.reason.message) || e.message || "");
+  if (surprised || text.startsWith("ResizeObserver loop")) return; // harmless browser notice
+  surprised = true;
+  banner("Something went wrong. If the app misbehaves, reload it. Your voices are safe.", { label: "Reload", run: () => location.reload() });
+}
+window.addEventListener("error", surprise);
+window.addEventListener("unhandledrejection", surprise);
+
+if (!settings.welcomed && !settings.setupDone && !$("#app").hidden && !location.hash) openWelcome(app);
+
 if (TEST) window.__vt = app;
+registerWorker(app);
+openVoiceFromAddress(app);
+window.addEventListener("hashchange", () => openVoiceFromAddress(app));

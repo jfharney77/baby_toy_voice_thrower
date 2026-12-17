@@ -7,6 +7,14 @@ import { assessRoute, adviceFor, looksBluetooth } from "../audio/route-check.js"
 import { startCeilingNoise, playChime } from "../audio/test-sounds.js";
 import { measureDelay, callModeHint } from "../audio/delay-meter.js";
 import { describeCalibration } from "../audio/hands-free.js";
+import { talkCard } from "./settings-talk.js";
+import { dataCard } from "./settings-data.js";
+import { safetyCard } from "./settings-safety.js";
+import { openToys } from "./toys.js";
+import { installState, install, removeWorker } from "../pwa.js";
+import { aboutCard, agoText } from "./about.js";
+import { lookCard } from "./settings-look.js";
+import { TOYS_KEY } from "../profiles.js";
 import { openRemote } from "./remote.js";
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -23,6 +31,21 @@ function copyButton(getText) {
     setTimeout(() => (btn.textContent = "Copy details"), 1500);
   } });
   return btn;
+}
+
+function installCard() {
+  const state = installState();
+  if (!state) return null;
+  const btn = h("button", { class: "pill", type: "button", id: "install-btn", text: "Install", onclick: async () => {
+    await install();
+    btn.closest(".card").hidden = true;
+  } });
+  return h("div", { class: "card", id: "install-card" },
+    h("h3", { text: "Put it on your home screen" }),
+    h("p", { class: "muted", text: state === "prompt"
+      ? "Opens like an app and works without a connection."
+      : "In Safari, tap the Share button, then Add to Home Screen. It opens like an app and works without a connection." }),
+    state === "prompt" ? h("div", { class: "row" }, btn) : null);
 }
 
 export function openSettings(app) {
@@ -46,30 +69,58 @@ export function openSettings(app) {
   });
   drawMic();
 
-  const item = (title, text, label, run, id) => h("div", { class: "card" },
-    h("h3", { text: title }), h("p", { class: "muted", text }),
-    h("div", { class: "row" }, h("button", { class: "pill", type: "button", text: label, id, onclick: run })));
+  // `at` names the setting that holds when the check was last finished.
+  const notes = [];
+  const item = (title, text, label, run, id, at = null) => {
+    const when = at ? h("p", { class: "when", dataset: { when: at } }) : null;
+    if (at) notes.push(() => {
+      when.textContent = agoText(app.settings[at]);
+      when.classList.toggle("done", !!app.settings[at]);
+    });
+    return h("div", { class: "card" },
+      h("div", { class: "row spread" }, h("h3", { text: title }), when), h("p", { class: "muted", text }),
+      h("div", { class: "row" }, h("button", { class: "pill", type: "button", text: label, id, onclick: run })));
+  };
+  const group = (title, ...cards) => [h("h3", { class: "group", text: title }), ...cards];
+  const drawNotes = () => notes.forEach((f) => f());
 
   const sheet = openSheet("Settings", [
-    h("div", { class: "card" }, h("h3", { text: "Microphone" }), micState, h("div", { class: "row" }, micBtn)),
-    item("Check setup", "Confirms the phone is using its own microphone and the toy's speaker.", "Check setup", () => openSetupCheck(app), "open-setup"),
-    item("Set a safe loudness", "Plays the loudest sound the app can make so you can set your phone's volume for little ears.", "Set loudness", () => openLoudness(app), "open-loudness"),
-    item("Measure the delay", "Plays a few clicks through the toy and times how long they take to come back.", "Measure delay", () => openDelayMeter(app), "open-delay"),
-    item("Hands-free", "Lets you talk without holding the button. Needs a short setup with the toy in place.", "Set up hands-free", () => openHandsFreeSetup(app), "open-handsfree"),
-    item("Remote speaker", "Talk on one device and have the toy's voice play on another, such as a phone left beside the toy.", "Remote speaker", () => openRemote(app), "open-remote"),
-    h("div", { class: "card" },
-      h("h3", { text: "Privacy" }),
-      h("p", { class: "muted", text: "Your voice goes from the microphone to the speaker and nowhere else. Nothing is recorded or saved. Nothing is sent over the internet unless you turn on the remote speaker, which sends the changed voice directly to your other device." })),
-    h("div", { class: "card" },
-      h("h3", { text: "Start over" }),
-      h("p", { class: "muted", text: "Removes your saved voices and settings from this phone." }),
-      h("div", { class: "row" }, h("button", { class: "pill quiet", type: "button", text: "Reset app", onclick: () => {
-        if (!confirm("Remove your saved voices and settings from this phone?")) return;
-        localStorage.removeItem("vt.settings.v1");
-        localStorage.removeItem("vt.presets.v1");
-        location.reload();
-      } }))),
-  ], { id: "settings-sheet", onClose: () => app.refresh() });
+    ...group("Toys", item("Your toys", "Give each toy its own name, voice and volume.", "Edit toys", () => openToys(app), "open-toys")),
+    ...group("Look", lookCard(app)),
+    ...group("Talking",
+      h("div", { class: "card" }, h("h3", { text: "Microphone" }), micState, h("div", { class: "row" }, micBtn)),
+      talkCard(app),
+      item("Hands-free", "Lets you talk without holding the button. Needs a short setup with the toy in place.", "Set up hands-free", () => openHandsFreeSetup(app), "open-handsfree")),
+    ...group("Sound safety",
+      item("Set a safe loudness", "Plays the loudest sound the app can make so you can set your phone's volume for little ears.", "Set loudness", () => openLoudness(app), "open-loudness", "loudnessAt"),
+      safetyCard(app)),
+    ...group("Checks",
+      item("Check setup", "Confirms the phone is using its own microphone and the toy's speaker.", "Check setup", () => openSetupCheck(app), "open-setup", "setupAt"),
+      item("Measure the delay", "Plays a few clicks through the toy and times how long they take to come back.", "Measure delay", () => openDelayMeter(app), "open-delay", "delayAt")),
+    ...group("Remote speaker",
+      item("Remote speaker", "Talk on one device and have the toy's voice play on another, such as a phone left beside the toy.", "Remote speaker", () => openRemote(app), "open-remote")),
+    ...group("About",
+      aboutCard(app),
+      installCard(),
+      dataCard(app),
+      h("div", { class: "card" },
+        h("h3", { text: "Privacy" }),
+        h("p", { class: "muted", text: "Your voice goes from the microphone to the speaker and nowhere else. Nothing is recorded or saved. Nothing is sent over the internet unless you turn on the remote speaker, which sends the changed voice directly to your other device." })),
+      h("div", { class: "card" },
+        h("h3", { text: "Start over" }),
+        h("p", { class: "muted", text: "Removes your saved voices, toys and settings from this phone." }),
+        h("div", { class: "row" }, h("button", { class: "pill quiet", type: "button", text: "Reset app", onclick: async () => {
+          if (!confirm("Remove your saved voices, toys and settings from this phone?")) return;
+          for (const key of ["vt.settings.v1", "vt.presets.v1", TOYS_KEY]) localStorage.removeItem(key);
+          await removeWorker().catch(() => {});
+          location.reload();
+        } })))),
+  ], { id: "settings-sheet", onClose: () => {
+    document.removeEventListener("close", drawNotes, true);
+    app.refresh();
+  } });
+  drawNotes();
+  document.addEventListener("close", drawNotes, true); // a check on top has closed
   return sheet;
 }
 
@@ -164,6 +215,8 @@ export async function openSetupCheck(app) {
   };
 
   const result = () => {
+    app.settings.setupAt = Date.now();
+    app.save();
     lastFacts = { ...app.engine.facts(), answers, userAgent: navigator.userAgent };
     const r = assessRoute(lastFacts);
     const tips = adviceFor(r);
@@ -201,7 +254,7 @@ export async function openLoudness(app) {
     }
     try {
       await app.ensureEngine();
-      if (app.soundboard) app.soundboard.duck();
+      if (app.soundboard) app.soundboard.stopAll();
       noise = startCeilingNoise(app.engine);
       btn.textContent = "Stop";
       status.textContent = "Fading in. Use your phone's volume buttons until this is no louder than you talking normally.";
@@ -215,6 +268,7 @@ export async function openLoudness(app) {
     h("p", { class: "muted", text: "This is a guide only. The app cannot measure how loud the toy is at your child's ear, and changing your phone's volume later changes it. Keep the toy at talking level; it is often right beside your child's head." }),
     h("button", { class: "pill", type: "button", text: "That sounds right", onclick: (e) => {
       app.settings.loudnessDone = true;
+      app.settings.loudnessAt = Date.now();
       app.save();
       e.target.closest("dialog").close();
     } }),
@@ -235,6 +289,10 @@ export function openDelayMeter(app) {
       app.handsFree.disable();
       const r = await measureDelay(app.engine);
       last = r;
+      if (r.ok) {
+        app.settings.delayAt = Date.now();
+        app.save();
+      }
       const hint = callModeHint(r.facts);
       out.replaceChildren(
         r.ok ? h("p", { class: "big-number", dataset: { totalMs: String(Math.round(r.totalMs)) }, text: `${Math.round(r.totalMs)} ms` }) : null,

@@ -3,7 +3,7 @@
 
 export const CEILING = Math.pow(10, -12 / 20);
 
-export async function open(page, { query = "", settings = { setupDone: true }, init = null } = {}) {
+export async function open(page, { query = "", settings = { setupDone: true, loudnessAsked: true }, init = null } = {}) {
   await page.addInitScript((s) => {
     if (s && !localStorage.getItem("vt.settings.v1")) localStorage.setItem("vt.settings.v1", JSON.stringify(s));
   }, settings);

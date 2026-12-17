@@ -33,7 +33,13 @@ test("each voice moves the pitch the right way", async ({ page }) => {
   const measure = async (id) => {
     await page.evaluate((id) => window.__vt.selectVoice(id), id);
     await page.waitForTimeout(700);
-    return outputPitch(page);
+    // The middle of five: a hiccup on a busy machine can spoil one reading.
+    const seen = [];
+    for (let i = 0; i < 5; i++) {
+      seen.push(await outputPitch(page));
+      await page.waitForTimeout(90);
+    }
+    return seen.sort((a, b) => a - b)[2];
   };
   const normal = await measure("normal");
   expect(Math.abs(normal - 150)).toBeLessThan(6);

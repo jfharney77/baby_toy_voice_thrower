@@ -91,7 +91,7 @@ test("designer: make a voice, hear the change, save it, and find it after a relo
   const errors = await open(page);
   await micOn(page);
   await page.locator(".voice.more").click();
-  await expect(page.locator("#voices-sheet .grid .voice")).toHaveCount(20);
+  await expect(page.locator("#voices-sheet .grid .voice")).toHaveCount(25);
   await page.locator("#voices-sheet .pill.primary").click();
   await expect(page.locator("#designer-sheet")).toBeVisible();
 
@@ -116,7 +116,7 @@ test("designer: make a voice, hear the change, save it, and find it after a relo
   await page.locator('#designer-sheet input[aria-label="Voice name"]').fill("Squeaky");
   await page.locator("#designer-sheet .pill.primary").click();
   await expect(page.locator("#designer-sheet")).toHaveCount(0);
-  await expect(page.locator("#voices-sheet .grid .voice")).toHaveCount(21);
+  await expect(page.locator("#voices-sheet .grid .voice")).toHaveCount(26);
 
   await page.reload();
   await page.waitForFunction(() => !!window.__vt);

@@ -46,7 +46,7 @@ async function renderAll(page) {
 test("every sound renders, is audible, soft-starting, within its level and its duration", async ({ page }) => {
   await open(page);
   const { limit, sounds, tunes } = await renderAll(page);
-  expect(sounds.length).toBe(24 * 3);
+  expect(sounds.length).toBe(36 * 3);
   const report = sounds.filter((s) => s.r === 0.5).map((s) => `${s.id.padEnd(10)} peak ${s.peak.toFixed(3)} rms ${s.rms.toFixed(3)}`);
   console.log(report.join("\n"));
   for (const s of sounds) {
@@ -69,7 +69,7 @@ test("every sound renders, is audible, soft-starting, within its level and its d
 test("tapping tiles plays through the output, and rapid taps leave nothing running", async ({ page }) => {
   const errors = await open(page);
   await page.locator("#sounds-btn").click();
-  await expect(page.locator("#sounds-sheet .tile")).toHaveCount(12);
+  await expect(page.locator("#sounds-sheet .tile")).toHaveCount(16);
   await page.locator('[data-sound="dog"]').click();
   await expect(page.locator('[data-sound="dog"]')).toHaveClass(/playing/);
   await expect.poll(() => peak(page)).toBeGreaterThan(0.005);
@@ -86,7 +86,7 @@ test("a song plays the right notes and stops when tapped again", async ({ page }
   await open(page);
   await page.locator("#sounds-btn").click();
   await page.locator('[data-tab="songs"]').click();
-  await expect(page.locator("#sounds-sheet .tile")).toHaveCount(6);
+  await expect(page.locator("#sounds-sheet .tile")).toHaveCount(10);
   await page.locator('[data-sound="twinkle"]').click();
   await expect(page.locator('[data-sound="twinkle"]')).toHaveClass(/playing/);
   await page.waitForTimeout(2600);

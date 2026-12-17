@@ -24,7 +24,8 @@ export const $ = (sel, root = document) => root.querySelector(sel);
 export function openSheet(title, content, { onClose = null, id = null } = {}) {
   const body = h("div", { class: "sheet-body" }, content);
   const closeBtn = h("button", { class: "icon-btn", type: "button", "aria-label": "Close", text: "✕" });
-  const dialog = h("dialog", { class: "sheet", id },
+  const handle = h("div", { class: "sheet-handle", "aria-hidden": "true" });
+  const dialog = h("dialog", { class: "sheet", id }, handle,
     h("header", { class: "sheet-head" }, h("h2", { text: title }), closeBtn),
     body
   );
@@ -33,13 +34,46 @@ export function openSheet(title, content, { onClose = null, id = null } = {}) {
   dialog.addEventListener("click", (e) => {
     if (e.target === dialog) close(); // tap on the backdrop
   });
+  dragToClose(handle, dialog, close);
   dialog.addEventListener("close", () => {
     dialog.remove();
     if (onClose) onClose();
   });
+  document.dispatchEvent(new Event("sheetopen"));
   document.body.append(dialog);
   dialog.showModal();
+  document.dispatchEvent(new Event("sheetopened"));
   return { dialog, body, close };
+}
+
+// Pull the handle down far enough and the sheet closes; let go early and it
+// springs back.
+function dragToClose(handle, dialog, close) {
+  let from = null, by = 0;
+  handle.addEventListener("pointerdown", (e) => {
+    from = e.clientY;
+    by = 0;
+    handle.setPointerCapture(e.pointerId);
+  });
+  handle.addEventListener("pointermove", (e) => {
+    if (from === null) return;
+    by = Math.max(0, e.clientY - from);
+    dialog.style.translate = `0 ${by}px`;
+  });
+  const end = (e) => {
+    if (from === null) return;
+    from = null;
+    dialog.style.translate = "";
+    if (by > 90 && e.type === "pointerup") close();
+  };
+  handle.addEventListener("pointerup", end);
+  handle.addEventListener("pointercancel", end);
+}
+
+// Fills the track of a range input up to its current value.
+export function fillRange(input) {
+  const { min, max, value } = input;
+  input.style.setProperty("--fill", `${((value - min) / (max - min || 1)) * 100}%`);
 }
 
 export async function copyText(text) {
@@ -53,12 +87,14 @@ export async function copyText(text) {
 
 // Hold-to-talk behaviour for any button. Fails closed: anything unusual
 // releases the microphone.
-export function bindHold(button, { onDown, onUp }) {
+export function bindHold(button, { onDown, onUp, onMove = null }) {
   let held = false;
+  let from = null;
   const down = (e) => {
     if (held) return;
     if (e.button !== undefined && e.button !== 0) return;
     held = true;
+    from = e.clientY === undefined ? null : [e.clientX, e.clientY];
     if (e.pointerId !== undefined) {
       try {
         button.setPointerCapture(e.pointerId);
@@ -73,6 +109,7 @@ export function bindHold(button, { onDown, onUp }) {
     onUp();
   };
   button.addEventListener("pointerdown", down);
+  if (onMove) button.addEventListener("pointermove", (e) => held && from && onMove(e.clientX - from[0], e.clientY - from[1]));
   button.addEventListener("pointerup", up);
   button.addEventListener("pointercancel", up);
   button.addEventListener("lostpointercapture", up);
@@ -86,5 +123,5 @@ export function bindHold(button, { onDown, onUp }) {
   button.addEventListener("blur", up);
   window.addEventListener("blur", up);
   document.addEventListener("visibilitychange", () => document.hidden && up());
-  return { release: up, get held() { return held; } };
+  return { press: () => down({ preventDefault() {} }), release: up, get held() { return held; } };
 }

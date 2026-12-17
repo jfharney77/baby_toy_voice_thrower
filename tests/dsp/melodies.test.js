@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { MELODIES } from "../../src/audio/sounds/melodies.js";
 import { ANIMALS } from "../../src/audio/sounds/animals.js";
+import { THINGS } from "../../src/audio/sounds/things.js";
 import { REACTIONS } from "../../src/audio/sounds/reactions.js";
 import { noteToHz, tuneToEvents } from "../../src/audio/synth/sequencer.js";
 
@@ -25,7 +26,7 @@ test("Twinkle Twinkle plays the right opening notes in time", () => {
 });
 
 test("every melody is valid, in a child-friendly range, and of sensible length", () => {
-  assert.equal(MELODIES.length, 6);
+  assert.equal(MELODIES.length, 10);
   for (const tune of MELODIES) {
     const { events, duration } = tuneToEvents(tune);
     assert.ok(events.length >= 15, tune.id);
@@ -37,10 +38,11 @@ test("every melody is valid, in a child-friendly range, and of sensible length",
   }
 });
 
-test("there are 24 sounds with unique ids and declared durations", () => {
-  const all = [...ANIMALS, ...REACTIONS];
-  assert.equal(ANIMALS.length, 12);
+test("there are 36 sounds with unique ids and declared durations", () => {
+  const all = [...ANIMALS, ...REACTIONS, ...THINGS];
+  assert.equal(ANIMALS.length, 16);
   assert.equal(REACTIONS.length, 12);
+  assert.equal(THINGS.length, 8);
   assert.equal(new Set([...all, ...MELODIES].map((s) => s.id)).size, all.length + MELODIES.length);
   for (const s of all) {
     assert.ok(s.dur > 0 && s.dur <= 2, s.id);

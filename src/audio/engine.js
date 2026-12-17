@@ -1,10 +1,11 @@
 // Owns the AudioContext and the graph:
-//   mic -> voice path (worklet, tone, echo) -> bus -> volume -> limiter -> speaker
+//   mic -> sensitivity -> voice path (worklet, tone, echo) -> bus -> volume -> limiter -> speaker
 //   soundboard and test tones -> bus
 // Audio never goes anywhere except the speaker. Nothing is recorded.
 
 import { Output } from "./output.js";
 import { VoicePath } from "./chain.js";
+import { babble } from "./babble.js";
 import { openMic } from "./devices.js";
 
 const moduleUrl = (name) => new URL(`./worklets/${name}`, import.meta.url).href;
@@ -25,6 +26,8 @@ export class Engine extends EventTarget {
     // Test hook: use a delayed copy of the app's own output as the "mic".
     this.loopDelayMs = loopDelayMs;
     this._starting = null;
+    this._preview = null;
+    this.micGain = 1;
   }
 
   get ready() {
@@ -64,13 +67,17 @@ export class Engine extends EventTarget {
     this.output = new Output(ctx);
     this.output.onFault = () => this.dispatchEvent(new CustomEvent("fault"));
     this.voice = new VoicePath(ctx, this.output.bus);
+    // Microphone sensitivity, and a look at the raw signal before it.
+    this.micIn = new GainNode(ctx, { gain: this.micGain });
+    this.micIn.connect(this.voice.input);
+    this.micTap = new AnalyserNode(ctx, { fftSize: 2048, smoothingTimeConstant: 0 });
     this.voice.port.onmessage = (e) => this._onVoiceMessage(e.data);
     this.ctx = ctx;
     ctx.onstatechange = () => this.dispatchEvent(new CustomEvent("state"));
     if (this.preset) this.voice.applyPreset(this.preset);
     if (this.loopDelayMs > 0) {
       const loop = new DelayNode(ctx, { maxDelayTime: 1, delayTime: this.loopDelayMs / 1000 });
-      this.output.limiter.connect(loop).connect(this.voice.input);
+      this.output.limiter.connect(loop).connect(this.micIn);
       this.mic = { stream: null, track: null, source: loop, facts: { micLabel: "Test loop", micId: "loop", trackRate: ctx.sampleRate, granted: {} } };
     }
     if (ctx.state !== "running") await ctx.resume();
@@ -100,8 +107,10 @@ export class Engine extends EventTarget {
     if (this.loopDelayMs > 0) return this.mic.facts;
     this.stopMic();
     const { stream, track, facts } = await openMic(deviceId);
+    this.stopPreview();
     const source = new MediaStreamAudioSourceNode(this.ctx, { mediaStream: stream });
-    source.connect(this.voice.input);
+    source.connect(this.micIn);
+    source.connect(this.micTap);
     track.addEventListener("ended", () => {
       if (this.mic && this.mic.track === track) {
         this.stopMic();
@@ -126,6 +135,7 @@ export class Engine extends EventTarget {
 
   // Page hidden: let go of the mic and stop the clock.
   async sleep() {
+    this.stopPreview();
     this.setTalk(false);
     this.setHandsFree({ enabled: false });
     const hadMic = this.micOn && this.loopDelayMs === 0;
@@ -139,7 +149,44 @@ export class Engine extends EventTarget {
     if (this.voice) this.voice.applyPreset(preset);
   }
 
+  // Plays a made-up phrase through the voice in use. The microphone is
+  // unplugged from the voice path meanwhile, so it is never heard.
+  async preview() {
+    await this.start();
+    if (this.talking || this.handsFree) return false;
+    this.stopPreview();
+    const { ctx } = this;
+    const data = babble(ctx.sampleRate);
+    const buffer = ctx.createBuffer(1, data.length, ctx.sampleRate);
+    buffer.copyToChannel(data, 0);
+    const source = new AudioBufferSourceNode(ctx, { buffer });
+    if (this.mic) this.mic.source.disconnect(this.micIn);
+    source.connect(this.voice.input);
+    this.voice.port.postMessage({ type: "talk", on: true });
+    source.start(ctx.currentTime + 0.05);
+    this._preview = { source, mic: this.mic };
+    source.onended = () => {
+      if (this._preview && this._preview.source === source) this.stopPreview();
+    };
+    this.dispatchEvent(new CustomEvent("preview", { detail: true }));
+    return true;
+  }
+
+  stopPreview() {
+    const p = this._preview;
+    if (!p) return;
+    this._preview = null;
+    this.voice.port.postMessage({ type: "talk", on: false });
+    p.source.disconnect();
+    try {
+      p.source.stop();
+    } catch {}
+    if (p.mic && p.mic === this.mic) this.mic.source.connect(this.micIn);
+    this.dispatchEvent(new CustomEvent("preview", { detail: false }));
+  }
+
   setTalk(on) {
+    if (on) this.stopPreview();
     on = !!on && this.micOn && this.running;
     if (on === this.talking) return;
     this.talking = on;
@@ -147,17 +194,37 @@ export class Engine extends EventTarget {
     this.dispatchEvent(new CustomEvent("talk", { detail: on }));
   }
 
-  setVolume(v) {
-    if (this.output) this.output.setVolume(v);
+  setMicGain(v) {
+    this.micGain = v;
+    if (this.micIn) this.micIn.gain.setTargetAtTime(v, this.ctx.currentTime, 0.02);
+  }
+
+  // Largest raw microphone sample over the last ~40 ms.
+  rawPeak() {
+    if (!this.micTap || !this.mic) return 0;
+    const buf = (this._raw ||= new Float32Array(this.micTap.fftSize));
+    this.micTap.getFloatTimeDomainData(buf);
+    let p = 0;
+    for (const v of buf) p = Math.max(p, Math.abs(v));
+    return p;
+  }
+
+  // `cap` limits this and every later call that does not give its own.
+  setVolume(v, { cap = null, ramp = 0.03 } = {}) {
+    if (!this.output) return;
+    if (cap !== null) this.output.cap = cap;
+    this.output.setVolume(v, ramp);
   }
 
   setHandsFree(opts) {
     if (!this.voice) return;
+    if (opts.enabled) this.stopPreview();
     if (opts.enabled !== undefined) this.handsFree = !!opts.enabled;
     this.voice.port.postMessage({ type: "handsfree", ...opts });
   }
 
   setCalibration(mode) {
+    this.stopPreview();
     if (this.voice) this.voice.port.postMessage({ type: "calibration", mode });
   }
 

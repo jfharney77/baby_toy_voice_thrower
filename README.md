@@ -14,28 +14,35 @@ npm start            # http://localhost:8080
 
 ## What is in it
 
-- Hold-to-talk with 20 voices, a volume slider, and a limiter that caps output at a fixed level whatever the input.
-- A voice designer: pitch, creature size, robot buzz, wobble, crunch, whisper, tone, echo. Custom voices are saved on the phone and can be shared as a text code.
-- A soundboard of 24 synthesised animal and reaction sounds and 6 lullabies. No audio files. It works with the microphone off.
+- Hold-to-talk with 25 voices, slide up to lock, and a limiter that caps output at a fixed level whatever the input.
+- A voice designer: a pitch and size pad, robot buzz, wobble, crunch, whisper, tone, echo, with undo and a Listen button that needs no microphone. Custom voices are saved on the phone and shared by link or code.
+- A soundboard of 36 synthesised sounds, 10 songs and 5 endless calm sounds with a sleep timer. No audio files. It works with the microphone off.
+- Toys: each remembers its own voice and volume.
+- Sound safety: a highest volume, quiet hours, a loudness setup, a child lock and safety notes.
+- Light, dark, high contrast and bedtime-dim looks, five colours and three text sizes.
+- Installs to the home screen and works offline.
 - A remote speaker: talk on one device and have the voice play on another (see below).
-- Settings: a setup check with microphone picker, a loudness setup, a delay meter, and hands-free mode with its calibration.
+- Checks: a setup check with microphone picker, a delay meter, a microphone test, and hands-free mode with its calibration.
+
+`improvements/` holds the specs for the hundred changes made after the first version, with a build log.
 
 ## Remote speaker
 
 Talk on one device (a laptop, say) while a second device beside the toy plays the voice through the toy's Bluetooth speaker. The second device never turns on its microphone, which avoids the iPhone problem of dropping the Bluetooth speaker when a page uses the mic.
 
-1. On the talking device: Settings → Remote speaker → Turn on. It shows a code and a link.
-2. On the device beside the toy: connect it to the toy's speaker, open the link, tap Start.
+1. On the talking device: Settings → Remote speaker → Turn on. It shows a QR code, a letter code and a link.
+2. On the device beside the toy: connect it to the toy's speaker, scan the QR code or open the link, tap Start.
 
 The sound travels directly between the two devices over WebRTC, encrypted. The devices find each other through a small pairing service in `server/signal.js`, which `npm start` runs alongside the app's files; it relays a few short connection messages and never receives audio. A plain static host cannot run it, so either serve the app with `npm start` on a host such as Railway, or set `REMOTE_SERVER` in `src/config.js` to a server that does. Public STUN servers (Google, Cloudflare) are used to find a route between networks; there is no relay, so some mobile and corporate networks will fail to connect.
 
 ## Test it
 
 ```
-npm test             # 83 DSP, logic and pairing-service tests in Node, about 10 s
+npm test             # 110 DSP, logic and pairing-service tests in Node, about 10 s
 npm run bench        # time per audio block for every voice
 npm run calibrate    # level trim each built-in voice needs to match Normal
-npm run test:e2e     # 33 browser tests in headless Chrome with a fake microphone
+npm run sw           # update sw.js after changing any served file
+npm run test:e2e     # 105 browser tests in headless Chrome with a fake microphone
 ```
 
 The browser tests use the Chrome already installed on the machine (`channel: "chrome"` in `playwright.config.js`).
@@ -64,5 +71,8 @@ src/audio/output.js      the only connection to the speaker
 src/audio/voices.js      voice presets, validation, storage
 src/audio/sounds/, synth/  soundboard sounds and the synthesis kit
 src/ui/                  sheets: voices, designer, sounds, settings
-tests/dsp/, tests/e2e/   Node tests and browser tests
+src/profiles.js          toys; src/backup.js, src/pwa.js, src/quiet-hours.js, src/tabs.js
+sw.js                    offline copy; its file list is written by `npm run sw`
+improvements/            specs and log for the hundred improvements
+tests/dsp/, tests/ui/, tests/server/, tests/e2e/   Node tests and browser tests
 ```

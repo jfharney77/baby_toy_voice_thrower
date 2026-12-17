@@ -30,6 +30,7 @@ export class Output {
     this.limiter.connect(this.local).connect(ctx.destination);
     this.remote = null;
     this.volume = DEFAULT_VOLUME;
+    this.cap = 1; // highest volume anyone has allowed
     this.onFault = null;
     this.limiter.port.onmessage = (e) => {
       if (e.data.type === "fault" && this.onFault) this.onFault(e.data.count);
@@ -37,7 +38,7 @@ export class Output {
   }
 
   setVolume(v, rampSec = 0.03) {
-    this.volume = Math.min(1, Math.max(0, v));
+    this.volume = Math.min(this.cap, Math.max(0, v));
     const t = this.ctx.currentTime;
     this.master.gain.cancelScheduledValues(t);
     this.master.gain.setTargetAtTime(volumeToGain(this.volume), t, rampSec / 3);

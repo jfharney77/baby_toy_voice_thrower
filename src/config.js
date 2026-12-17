@@ -3,3 +3,6 @@
 // plain static host such as GitHub Pages; when the app is opened from that
 // server itself, it is found automatically. Leave empty for no remote speaker.
 export const REMOTE_SERVER = "";
+
+// Shown under Settings, About. Keep in step with package.json.
+export const VERSION = "0.2.0";

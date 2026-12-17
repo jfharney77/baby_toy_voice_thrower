@@ -275,6 +275,8 @@ test("raising the volume, changing mic, or picking a custom voice invalidates ca
   assert.equal(calibrationStillValid(cal, { ...same, volume: 0.6 }), false);
   assert.equal(calibrationStillValid(cal, { ...same, micId: "b" }), false);
   assert.equal(calibrationStillValid(cal, { ...same, presetBuiltIn: false }), false);
+  assert.equal(calibrationStillValid({ ...cal, micGain: 1 }, { ...same, micGain: 2 }), false);
+  assert.ok(calibrationStillValid({ ...cal, micGain: 2 }, { ...same, micGain: 2 }));
   assert.equal(calibrationStillValid(null, same), false);
   assert.equal(calibrationStillValid({ ...cal, ok: false }, same), false);
 });

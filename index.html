@@ -2,11 +2,17 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#fff7ed" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#1b1917" media="(prefers-color-scheme: dark)">
   <title>Toy Voice</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🧸%3C/text%3E%3C/svg%3E">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Toy Voice">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <script src="src/early.js"></script>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -18,6 +24,16 @@
         <button class="icon-btn" id="settings-btn" type="button" aria-label="Settings">⚙️</button>
       </div>
     </header>
+
+    <div class="status-row">
+      <p class="mic-pill" id="mic-pill" data-state="off"><span class="dot" aria-hidden="true"></span><span id="mic-text">Mic off</span></p>
+      <div class="status-tools">
+        <button class="icon-btn lock" id="lock-btn" type="button" aria-label="Child lock" aria-pressed="false"><span aria-hidden="true">🔓</span></button>
+        <button class="icon-btn" id="dim-btn" type="button" aria-label="Bedtime dim" aria-pressed="false">🌙</button>
+      </div>
+    </div>
+
+    <div class="toys" id="toys" role="group" aria-label="Toy" hidden></div>
 
     <div class="banner" id="banner" role="status" hidden>
       <p id="banner-text"></p>
@@ -34,20 +50,28 @@
     <section class="talk-area">
       <button class="talk" id="talk" type="button" aria-pressed="false">
         <span class="talk-ring" aria-hidden="true"></span>
+        <span class="talk-arc" aria-hidden="true"></span>
+        <span class="ripple" aria-hidden="true"></span>
+        <span class="ripple late" aria-hidden="true"></span>
+        <span class="lock-target" aria-hidden="true">🔒 Slide up to lock</span>
         <span class="talk-emoji" id="talk-emoji" aria-hidden="true">🎤</span>
         <span class="talk-label" id="talk-label">Turn on microphone</span>
       </button>
+      <canvas class="wave" id="wave" data-active="false" aria-hidden="true"></canvas>
       <p class="hint" id="hint">The toy speaks through whichever Bluetooth speaker your phone is connected to.</p>
+      <div class="quick" id="quick-sounds" role="group" aria-label="Starred sounds"></div>
     </section>
 
     <section class="controls">
+      <div class="now" id="now-playing" hidden></div>
       <label class="volume">
-        <span class="volume-label">Toy volume</span>
+        <span class="volume-label">Toy volume <output id="volume-out" for="volume"></output></span>
         <span class="volume-row">
           <span aria-hidden="true">🔈</span>
-          <input id="volume" type="range" min="0" max="1" step="0.01" value="0.35" aria-label="Toy volume">
+          <input id="volume" class="filled" type="range" min="0" max="1" step="0.01" value="0.35" aria-label="Toy volume">
           <span aria-hidden="true">🔊</span>
         </span>
+        <span class="volume-note" id="volume-note" role="status"></span>
       </label>
       <button class="toggle" id="handsfree" type="button" role="switch" aria-checked="false">
         <span class="toggle-knob" aria-hidden="true"></span>
@@ -57,7 +81,10 @@
   </main>
 
   <button class="wake" id="wake" type="button" hidden>Tap to wake</button>
+  <div class="sr-only" id="live" aria-live="polite"></div>
   <noscript>This app needs JavaScript.</noscript>
+  <p class="old-browser" id="old-browser" hidden>This browser is too old to run Toy Voice. Open this page in a current version of Safari or Chrome.</p>
+  <script nomodule>document.getElementById("old-browser").hidden = false; document.getElementById("app").hidden = true;</script>
   <script type="module" src="src/app.js"></script>
 </body>
 </html>

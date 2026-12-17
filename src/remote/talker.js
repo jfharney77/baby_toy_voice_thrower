@@ -1,6 +1,7 @@
 // The talking side of the remote speaker: sends the app's finished output to
 // the paired device and keeps this device's own speaker quiet meanwhile.
 
+import { LinkMeter } from "./quality.js";
 import { RemoteLink, newCode, validCode } from "./link.js";
 
 export class RemoteTalker extends EventTarget {
@@ -11,6 +12,7 @@ export class RemoteTalker extends EventTarget {
     this.save = save;
     this.iceServers = iceServers;
     this.link = null;
+    this.meter = null;
   }
 
   get on() {
@@ -19,6 +21,11 @@ export class RemoteTalker extends EventTarget {
 
   get state() {
     return this.link ? this.link.state : "off";
+  }
+
+  // { word, text } while connected, otherwise null.
+  get quality() {
+    return this.meter && this.link ? this.meter.quality : null;
   }
 
   get code() {
@@ -37,6 +44,8 @@ export class RemoteTalker extends EventTarget {
     this.link = new RemoteLink(opts);
     this.link.setStream(this.engine.output.remoteStream());
     this.link.addEventListener("state", () => this.dispatchEvent(new CustomEvent("change")));
+    const meter = (this.meter = new LinkMeter(this.link));
+    meter.addEventListener("change", () => this.meter === meter && this.dispatchEvent(new CustomEvent("change")));
     this.engine.output.setLocal(false);
     this.settings.remoteOn = true;
     this.save();

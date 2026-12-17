@@ -43,7 +43,7 @@ Size is a rough guess at implementation effort, including tests and iteration. L
 
 ## Status
 
-Built and tested: the baseline app, 01, 02, 03, 04, 05, 07, 08. Not built: 06, 09, 10.
+Built and tested: the baseline app, 01 to 08, and 10. Not built: 09. Specs 06 and 10 were built as improvements 061 to 070 and 021 to 023 in `../improvements/`.
 
 Added without a spec: a remote speaker (talk on one device, play on another over WebRTC), described in `../README.md`. It needs a small pairing server, so it sets aside the brief's "no server" rule; the server never receives audio.
 

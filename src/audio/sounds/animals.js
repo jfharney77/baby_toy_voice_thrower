@@ -116,4 +116,33 @@ export const ANIMALS = [
       }
     },
   },
+  {
+    id: "pig", name: "Pig", emoji: "🐷", dur: 1.0, gain: 1.65,
+    play: (k) => {
+      for (const at of [0, 0.4]) {
+        k.voice({ at, dur: 0.3, f0: [[0, 150], [0.15, 190], [0.3, 140]], formants: [[600, 5, 1], [1300, 6, 0.6], [2400, 8, 0.2]], gain: [[0.05, 0.5], [0.2, 0.45], [0.3, 0]], tremolo: { rate: 34, depth: 0.8 }, breath: 0.25 });
+      }
+    },
+  },
+  {
+    id: "elephant", name: "Elephant", emoji: "🐘", dur: 1.5, gain: 1.05,
+    play: (k) => {
+      k.voice({ dur: 1.35, f0: [[0, 260], [0.25, 470], [0.9, 520], [1.35, 300]], formants: [[700, 3, 1], [1500, 4, 0.7], [2600, 6, 0.3]], gain: [[0.12, 0.35], [0.9, 0.5], [1.35, 0]], vibrato: { rate: 22, depth: 14 }, breath: 0.08 });
+    },
+  },
+  {
+    id: "monkey", name: "Monkey", emoji: "🐵", dur: 1.5, gain: 1.28,
+    play: (k) => {
+      [0, 0.26, 0.52, 0.76, 0.98, 1.18].forEach((at, i) => {
+        const high = i % 2 === 1;
+        k.voice({ at, dur: 0.19, f0: high ? [[0, 480], [0.1, 640], [0.19, 560]] : [[0, 300], [0.19, 340]], formants: high ? "a" : "u", gain: [[0.04, high ? 0.4 : 0.5], [0.19, 0]], breath: 0.1 });
+      });
+    },
+  },
+  {
+    id: "chick", name: "Chick", emoji: "🐥", dur: 1.1, gain: 1.87,
+    play: (k) => {
+      for (const at of [0, 0.22, 0.55, 0.77]) k.tone({ at, dur: 0.13, freq: [[0, 2300], [0.05, 3000], [0.13, 2100]], gain: [[0.03, 0.4], [0.13, 0]] });
+    },
+  },
 ];
