@@ -4,7 +4,7 @@
 //
 //   GET  /signal/<code>/<role>/events   server-sent events for one device
 //   POST /signal/<code>/<role>          JSON message, forwarded to the other device
-//   GET  /signal/health
+//   GET  /signal/health                 { ok, rooms, upSec }: counts only
 //
 // role is "talker" or "speaker". Nothing is stored; rooms live in memory and
 // vanish when both devices leave.
@@ -23,6 +23,7 @@ const CORS = {
 export function createSignal({ maxRooms = 500, maxBody = 16384, connectsPerMin = 40, postsPerMin = 900, pingMs = 20000 } = {}) {
   const rooms = new Map(); // code -> { talker: res|null, speaker: res|null }
   let hits = new Map(); // ip -> { connects, posts }
+  const startedAt = Date.now();
   const sweep = setInterval(() => (hits = new Map()), 60000);
   const ping = setInterval(() => {
     for (const room of rooms.values()) for (const role of ROLES) if (room[role]) room[role].write(": ping\n\n");
@@ -110,7 +111,7 @@ export function createSignal({ maxRooms = 500, maxBody = 16384, connectsPerMin =
       return true;
     }
     if (parts.length === 2 && parts[1] === "health" && req.method === "GET") {
-      json(res, 200, { ok: true });
+      json(res, 200, { ok: true, rooms: rooms.size, upSec: Math.floor((Date.now() - startedAt) / 1000) });
       return true;
     }
     const [, code, role, tail] = parts;

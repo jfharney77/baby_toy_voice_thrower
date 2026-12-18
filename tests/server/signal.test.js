@@ -156,3 +156,23 @@ test("limits connection attempts and the number of rooms", async () => {
     await s.close();
   }
 });
+
+test("health reports how many rooms are open and how long the service has run, and nothing else", async () => {
+  const s = await boot();
+  try {
+    const health = async () => (await fetch(`${s.base}/signal/health`)).json();
+    assert.deepEqual(Object.keys(await health()).sort(), ["ok", "rooms", "upSec"]);
+    assert.equal((await health()).rooms, 0);
+    const a = await s.listen("ABCD2345", "talker");
+    await s.listen("WXYZ6789", "speaker");
+    await until(() => s.signal.rooms.size === 2);
+    const h = await health();
+    assert.equal(h.rooms, 2);
+    assert.ok(Number.isInteger(h.upSec) && h.upSec >= 0 && h.upSec < 60);
+    a.close();
+    await until(() => s.signal.rooms.size === 1);
+    assert.equal((await health()).rooms, 1);
+  } finally {
+    await s.close();
+  }
+});
