@@ -25,7 +25,7 @@ import { renderToys } from "./ui/toys.js";
 import { Awake, registerWorker } from "./pwa.js";
 import { MicWatch } from "./audio/mic-watch.js";
 import { ChildLock } from "./ui/child-lock.js";
-import { volumeCap, inQuietHours } from "./quiet-hours.js";
+import { volumeCap, inQuietHours, quietStartsIn } from "./quiet-hours.js";
 import { announce } from "./ui/announce.js";
 import { linkTabs } from "./tabs.js";
 import { watchOutputs } from "./audio/output-watch.js";
@@ -400,7 +400,12 @@ function showVolume() {
   fillRange(els.volume);
   const loud = shown > 0.75;
   els.volume.closest(".volume").classList.toggle("loud", loud);
-  const note = loud ? "Loud. Check it with the toy at your own ear." : inQuietHours(settings, app.now()) ? `Quiet hours until ${settings.quietTo}: up to ${Math.round(app.volumeCap() * 100)}%.` : "";
+  // A few minutes' warning before quiet hours turn the toy down.
+  const soon = quietStartsIn(settings, app.now());
+  const note = loud ? "Loud. Check it with the toy at your own ear."
+    : inQuietHours(settings, app.now()) ? `Quiet hours until ${settings.quietTo}: up to ${Math.round(app.volumeCap() * 100)}%.`
+    : soon !== null && soon <= 15 && settings.quietMax < shown ? `Quiet hours start at ${settings.quietFrom}: the volume will drop to ${Math.round(settings.quietMax * 100)}%.`
+    : "";
   if (els.volumeNote.textContent !== note) els.volumeNote.textContent = note;
 }
 // Quiet hours begin and end while the app is open.

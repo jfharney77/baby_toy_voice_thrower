@@ -48,6 +48,23 @@ test("quiet hours cap the volume while they last", async ({ page }) => {
   expect(await volume()).toBe(0.7);
 });
 
+test("a note warns shortly before quiet hours begin", async ({ page }) => {
+  await open(page, { settings: { setupDone: true, loudnessAsked: true, quietOn: true, volume: 0.6 } });
+  const note = page.locator("#volume-note");
+  const at = (h, m) => page.evaluate(([h, m]) => {
+    window.__vt.now = () => new Date(2026, 0, 5, h, m);
+    window.__vt.checkQuiet();
+  }, [h, m]);
+  await at(19, 0);
+  await expect(note).toHaveText("");
+  await at(19, 20);
+  await expect(note).toHaveText("Quiet hours start at 19:30: the volume will drop to 40%.");
+  await page.locator("#volume").fill("0.3");
+  await expect(note).toHaveText("");
+  await at(19, 30);
+  await expect(note).toContainText("Quiet hours until 07:00");
+});
+
 test("hands-free set up under a cap switches off when the cap lifts", async ({ page }) => {
   await open(page);
   await micOn(page);
