@@ -28,6 +28,8 @@ test("the welcome shows once, to new visitors only", async ({ page }) => {
   await expect(page.locator("#safety-sheet")).toBeVisible();
   await page.keyboard.press("Escape");
   await page.locator("#welcome-start").click();
+  // Saved by the tap itself, not only by the sheet's later close event.
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("vt.settings.v1")).welcomed)).toBe(true);
   await page.reload();
   await page.waitForFunction(() => !!window.__vt);
   await expect(page.locator("#welcome-sheet")).toHaveCount(0);
