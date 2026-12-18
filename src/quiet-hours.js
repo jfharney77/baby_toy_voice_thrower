@@ -17,4 +17,14 @@ export function quietStartsIn(settings, date) {
   return (minutes(settings.quietFrom) - now + 1440) % 1440;
 }
 
+const span = (m) => (m < 60 ? `${m} min` : m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m / 60} h`);
+
+// One line for Settings: what quiet hours are doing right now.
+export function quietSummary(settings, date) {
+  if (!settings.quietOn) return "";
+  if (settings.quietFrom === settings.quietTo) return "From and Until are the same time, so quiet hours never start. Change one of them.";
+  if (inQuietHours(settings, date)) return `Quiet now, until ${settings.quietTo}.`;
+  return `Starts in ${span(quietStartsIn(settings, date))}, at ${settings.quietFrom}.`;
+}
+
 export const volumeCap = (settings, date) => Math.min(settings.maxVolume, inQuietHours(settings, date) ? settings.quietMax : 1);

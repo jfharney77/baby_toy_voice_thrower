@@ -2,7 +2,7 @@
 // The version and file list are written by `npm run sw`; do not edit them.
 
 // BEGIN GENERATED
-const VERSION = "0d6d5844fc81";
+const VERSION = "ecabe54898f1";
 const FILES = [
   "icons/icon-180.png",
   "icons/icon-192.png",

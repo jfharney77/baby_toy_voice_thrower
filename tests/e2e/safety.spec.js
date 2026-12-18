@@ -65,6 +65,22 @@ test("a note warns shortly before quiet hours begin", async ({ page }) => {
   await expect(note).toContainText("Quiet hours until 07:00");
 });
 
+test("settings say what quiet hours are doing, and flag hours that never start", async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => (window.__vt.now = () => new Date(2026, 0, 5, 18, 0)));
+  await page.locator("#settings-btn").click();
+  const state = page.locator("#quiet-state");
+  await expect(state).toBeHidden();
+  await page.locator("#quiet-switch").click();
+  await expect(state).toHaveText("Starts in 1 h 30 min, at 19:30.");
+  await page.locator("#quiet-from").fill("17:00");
+  await expect(state).toHaveText("Quiet now, until 07:00.");
+  await page.locator("#quiet-to").fill("17:00");
+  await expect(state).toContainText("never start");
+  await expect(state).toHaveClass(/notice/);
+  expect(await page.evaluate(() => window.__vt.volumeCap())).toBe(1);
+});
+
 test("hands-free set up under a cap switches off when the cap lifts", async ({ page }) => {
   await open(page);
   await micOn(page);
