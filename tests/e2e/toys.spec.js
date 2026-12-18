@@ -71,3 +71,21 @@ test("switching to a louder toy raises the volume gradually", async ({ page }) =
   expect(gains[1]).toBeLessThan(0.6);
   expect(gains.at(-1)).toBeGreaterThan(0.9);
 });
+
+test("deleting a toy can be undone, and it comes back in use with its voice and volume", async ({ page }) => {
+  const errors = await open(page);
+  await page.locator("#volume").fill("0.3");
+  await page.evaluate(() => {
+    const vt = window.__vt;
+    const toy = vt.toys.add({ name: "Bun", emoji: "🐰", voiceId: "mouse", volume: 0.5 });
+    vt.selectToy(toy.id);
+  });
+  await page.locator("#settings-btn").click();
+  await page.locator("#open-toys").click();
+  await page.locator('[data-delete-toy="toy-2"]').click();
+  expect(await page.evaluate(() => [window.__vt.toys.toys.length, window.__vt.toys.activeId, window.__vt.settings.volume])).toEqual([1, "toy-1", 0.3]);
+  await page.locator(".toast button", { hasText: "Undo" }).click();
+  expect(await page.evaluate(() => [window.__vt.toys.toys.map((t) => t.name), window.__vt.toys.activeId, window.__vt.settings.volume, window.__vt.settings.voiceId])).toEqual([["My toy", "Bun"], "toy-2", 0.5, "mouse"]);
+  await expect(page.locator('[data-toy-name="toy-2"]')).toHaveValue("Bun");
+  expect(errors).toEqual([]);
+});

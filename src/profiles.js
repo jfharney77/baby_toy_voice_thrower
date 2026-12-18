@@ -81,6 +81,14 @@ export class ToyBox {
     this.save();
   }
 
+  // Puts a removed toy back where it was. False if there is no room or its id is taken.
+  restore(toy, at) {
+    if (this.toys.length >= MAX_TOYS || this.toys.some((t) => t.id === toy.id)) return false;
+    this.toys.splice(Math.min(Math.max(0, at), this.toys.length), 0, cleanToy(toy));
+    this.save();
+    return true;
+  }
+
   // The last toy stays. Returns the toy now in use.
   remove(id) {
     if (this.toys.length > 1) this.toys = this.toys.filter((t) => t.id !== id);

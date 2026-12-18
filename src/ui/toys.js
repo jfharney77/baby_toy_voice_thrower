@@ -41,11 +41,17 @@ export function openToys(app) {
           } }),
           app.toys.toys.length > 1 ? h("button", { class: "pill quiet", type: "button", text: "Delete", dataset: { deleteToy: t.id }, onclick: () => {
             const wasOn = t.id === app.toys.activeId;
+            const at = app.toys.toys.indexOf(t);
             const next = app.toys.remove(t.id);
             if (wasOn) app.selectToy(next.id);
             app.refresh();
             draw();
-            toast(`${t.name} was removed.`);
+            toast(`${t.name} was removed.`, { ms: 6000, action: { label: "Undo", run: () => {
+              if (!app.toys.restore(t, at)) return toast("There is no room to put it back.");
+              if (wasOn) app.selectToy(t.id);
+              app.refresh();
+              if (list.isConnected) draw();
+            } } });
           } }) : null));
     }));
     add.hidden = app.toys.toys.length >= MAX_TOYS;

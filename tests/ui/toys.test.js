@@ -26,3 +26,20 @@ test("damaged toy data falls back to one toy", () => {
     assert.deepEqual([box.toys.length, box.active.voiceId], [1, "bear"], bad);
   }
 });
+
+test("a removed toy can be put back where it was", () => {
+  const s = store();
+  const box = new ToyBox(s, { voiceId: "bear", volume: 0.4 });
+  const b = box.add({ name: "Bun", emoji: "🐰", voiceId: "mouse", volume: 0.2 });
+  box.add({ name: "Cat", emoji: "🐱", voiceId: "normal", volume: 0.3 });
+  box.remove(b.id);
+  assert.deepEqual(box.toys.map((t) => t.name), ["My toy", "Cat"]);
+  assert.equal(box.restore(b, 1), true);
+  assert.deepEqual(box.toys.map((t) => t.name), ["My toy", "Bun", "Cat"]);
+  assert.deepEqual(new ToyBox(s, { voiceId: "bear", volume: 0.4 }).toys[1], b);
+  assert.equal(box.restore(b, 1), false, "not twice");
+  box.remove(b.id);
+  while (box.toys.length < MAX_TOYS) box.add({ name: "X", emoji: "🐰", voiceId: "normal", volume: 0.3 });
+  assert.equal(box.restore(b, 1), false, "no room");
+  assert.equal(box.toys.length, MAX_TOYS);
+});
