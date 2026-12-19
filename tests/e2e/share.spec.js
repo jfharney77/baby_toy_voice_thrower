@@ -40,7 +40,7 @@ test("a shared voice link offers the voice, adds it, and leaves a clean address"
   await page.locator(".voice.more").click();
   await page.locator("#voices-sheet .pill.primary").click();
   await page.locator("#designer-share").click();
-  const url = await page.evaluate(() => window.__shared.url);
+  const url = await (await page.waitForFunction(() => window.__shared && window.__shared.url)).jsonValue();
   expect(url).toContain("#voice=");
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
