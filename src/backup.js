@@ -16,6 +16,19 @@ export function makeBackup({ settings, library, toys }) {
   return JSON.stringify({ app: "toy-voice", version: 1, settings: keep, voices: library.custom, stars: library.favourites, toys: { active: toys.activeId, list: toys.toys } }, null, 1);
 }
 
+// "toy-voice-backup-2026-01-05.json", by the phone's own calendar.
+export function backupName(date) {
+  const two = (n) => String(n).padStart(2, "0");
+  return `toy-voice-backup-${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}.json`;
+}
+
+// The question asked before a backup replaces what is here.
+export function restoreQuestion({ voices, toys }, { library, toys: box }) {
+  const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+  const yours = (v, t) => `${count(v, "voice")} of your own${t === null ? "" : ` and ${count(t, "toy")}`}`;
+  return `This backup has ${yours(voices.length, toys ? toys.list.length : null)}. It replaces what is on this phone now: ${yours(library.custom.length, toys ? box.toys.length : null)}, and your settings. Load it?`;
+}
+
 export function readBackup(text, currentSettings) {
   let data;
   try {

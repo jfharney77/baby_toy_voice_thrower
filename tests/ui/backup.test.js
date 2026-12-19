@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { makeBackup, readBackup } from "../../src/backup.js";
+import { makeBackup, readBackup, backupName, restoreQuestion } from "../../src/backup.js";
 import { cleanSettings } from "../../src/settings.js";
 import { BUILT_IN, VoiceLibrary } from "../../src/audio/voices.js";
 
@@ -45,4 +45,16 @@ test("a deleted voice comes back where it was", () => {
   lib.restore(gone);
   assert.deepEqual(lib.custom.map((p) => p.id), ["a", "b", "c"]);
   assert.deepEqual(lib.favourites, ["normal", "b", "bear"]);
+});
+
+test("a backup file is named by its date", () => {
+  assert.equal(backupName(new Date(2026, 0, 5, 23, 59)), "toy-voice-backup-2026-01-05.json");
+});
+
+test("the question before loading says what arrives and what goes", () => {
+  const here = { library: { custom: [1, 2, 3] }, toys: { toys: [1] } };
+  assert.equal(restoreQuestion({ voices: [1], toys: { list: [1, 2] } }, here),
+    "This backup has 1 voice of your own and 2 toys. It replaces what is on this phone now: 3 voices of your own and 1 toy, and your settings. Load it?");
+  // Older backups hold no toys, and leave the toys here alone.
+  assert.doesNotMatch(restoreQuestion({ voices: [], toys: null }, here), /toy/);
 });

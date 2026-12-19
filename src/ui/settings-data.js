@@ -2,12 +2,12 @@
 
 import { h } from "./dom.js";
 import { toast } from "./toast.js";
-import { makeBackup, readBackup } from "../backup.js";
+import { makeBackup, readBackup, backupName, restoreQuestion } from "../backup.js";
 
 export function dataCard(app) {
   const save = h("button", { class: "pill", type: "button", id: "backup-save", text: "Save a backup", onclick: () => {
     const url = URL.createObjectURL(new Blob([makeBackup(app)], { type: "application/json" }));
-    h("a", { href: url, download: "toy-voice-backup.json" }).click();
+    h("a", { href: url, download: backupName(app.now()) }).click();
     setTimeout(() => URL.revokeObjectURL(url), 5000);
   } });
   const file = h("input", { type: "file", accept: "application/json,.json", hidden: true, id: "backup-file", onchange: async () => {
@@ -17,7 +17,7 @@ export function dataCard(app) {
     try {
       if (f.size > 1e6) throw new Error("That file is too big to be a backup.");
       const data = readBackup(await f.text(), app.settings);
-      if (!confirm("Replace the voices and settings on this phone with the ones in the backup?")) return;
+      if (!confirm(restoreQuestion(data, app))) return;
       app.restore(data);
       toast("Backup restored.");
     } catch (err) {

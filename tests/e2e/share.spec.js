@@ -54,12 +54,17 @@ test("a shared voice link offers the voice, adds it, and leaves a clean address"
 });
 
 test("a backup saved here loads again; a bad file changes nothing", async ({ page }) => {
-  page.on("dialog", (d) => d.accept());
+  const asked = [];
+  page.on("dialog", (d) => {
+    asked.push(d.message());
+    d.accept();
+  });
   await open(page);
   await makeVoice(page);
   await page.keyboard.press("Escape");
   await page.locator("#settings-btn").click();
   const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#backup-save").click()]);
+  expect(download.suggestedFilename()).toMatch(/^toy-voice-backup-\d{4}-\d\d-\d\d\.json$/);
   const path = await download.path();
   await page.evaluate(() => {
     window.__vt.library.remove(window.__vt.library.custom[0].id);
@@ -70,6 +75,9 @@ test("a backup saved here loads again; a bad file changes nothing", async ({ pag
   expect(await page.evaluate(() => window.__vt.library.custom.length)).toBe(0);
   await page.locator("#backup-file").setInputFiles(path);
   await expect(page.locator(".toast")).toContainText("restored");
+  expect(asked).toHaveLength(1);
+  expect(asked[0]).toContain("This backup has 1 voice of your own and 1 toy.");
+  expect(asked[0]).toContain("now: 0 voices of your own");
   expect(await page.evaluate(() => [window.__vt.library.custom.length, window.__vt.preset().name])).toEqual([1, "My Normal"]);
 });
 
