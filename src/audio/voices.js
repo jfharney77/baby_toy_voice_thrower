@@ -259,8 +259,20 @@ export function exportPreset(p) {
   return "VT1:" + toBase64(JSON.stringify(rest));
 }
 
+// The code itself, or the code inside a voice link, even one with a message around it.
+function codeFrom(input) {
+  const text = String(input || "").trim();
+  const link = /#voice=(\S+)/.exec(text);
+  if (!link) return text;
+  try {
+    return decodeURIComponent(link[1]);
+  } catch {
+    throw new Error("That voice link is damaged.");
+  }
+}
+
 export function importPreset(code) {
-  const text = String(code || "").trim();
+  const text = codeFrom(code);
   if (!text.startsWith("VT1:")) throw new Error("That is not a voice code.");
   let data;
   try {

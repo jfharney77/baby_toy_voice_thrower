@@ -72,3 +72,17 @@ test("a backup saved here loads again; a bad file changes nothing", async ({ pag
   await expect(page.locator(".toast")).toContainText("restored");
   expect(await page.evaluate(() => [window.__vt.library.custom.length, window.__vt.preset().name])).toEqual([1, "My Normal"]);
 });
+
+test("a voice link can be pasted where a code goes", async ({ page }) => {
+  await open(page);
+  const link = await page.evaluate(async () => {
+    const { voiceLink } = await import("/src/ui/share.js");
+    return voiceLink({ ...window.__vt.library.get("fairy"), id: "x", name: "Pip" });
+  });
+  await page.locator(".voice.more").click();
+  await page.getByRole("button", { name: "Add from a code or link" }).click();
+  await page.locator("#import-sheet textarea").fill(`Listen: ${link}`);
+  await page.locator("#import-sheet .pill.primary").click();
+  await expect(page.locator("#import-sheet")).toHaveCount(0);
+  expect(await page.evaluate(() => window.__vt.preset().name)).toBe("Pip");
+});

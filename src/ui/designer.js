@@ -233,7 +233,7 @@ export function openDesigner(app, source, onDone = () => {}, { copy = false } = 
     }) }),
     h("button", { class: "pill quiet", type: "button", text: "Copy code", onclick: trying(async () => {
       const code = exportPreset(named());
-      msg.textContent = (await copyText(code)) ? "Voice code copied. Paste it on another phone under Voices, Add from a code." : code;
+      msg.textContent = (await copyText(code)) ? "Voice code copied. Paste it on another phone under Voices, Add from a code or link." : code;
     }) }),
     editing ? h("button", { class: "pill quiet", type: "button", text: "Delete", onclick: remove }) : null
   );

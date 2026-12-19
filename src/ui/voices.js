@@ -116,7 +116,7 @@ export function openVoices(app) {
   const editBtn = h("button", { class: "pill primary", type: "button", onclick: () => openDesigner(app, app.preset(), draw) });
   const copyBtn = h("button", { class: "pill quiet", type: "button", id: "voice-copy", text: "Make a copy", onclick: () => openDesigner(app, app.preset(), draw, { copy: true }) });
   const arrangeBtn = h("button", { class: "pill quiet", type: "button", id: "voice-arrange", text: "Arrange stars", onclick: () => openArrange(app) });
-  const importBtn = h("button", { class: "pill quiet", type: "button", text: "Add from a code", onclick: () => openImport(app, draw) });
+  const importBtn = h("button", { class: "pill quiet", type: "button", text: "Add from a code or link", onclick: () => openImport(app, draw) });
   draw();
   openSheet("Voices", [
     h("p", { class: "muted", text: "Tap a voice to use it. Starred voices stay on the main screen." }),
@@ -148,9 +148,9 @@ function openArrange(app) {
 }
 
 function openImport(app, onDone) {
-  const input = h("textarea", { "aria-label": "Voice code", placeholder: "Paste a voice code here" });
+  const input = h("textarea", { "aria-label": "Voice code or link", placeholder: "Paste a voice code or link here" });
   const msg = h("p", { class: "muted" });
-  const sheet = openSheet("Add a voice from a code", [
+  const sheet = openSheet("Add a voice from a code or link", [
     input, msg,
     h("button", { class: "pill primary", type: "button", text: "Add voice", onclick: () => {
       try {

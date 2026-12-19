@@ -135,3 +135,12 @@ test("releasing Talk silences the output within 50 ms; pressing brings it back",
   assert.ok(rms(c, SR / 2) > 0.05);
   assert.ok(maxJump(c) < 0.1);
 });
+
+test("a voice link works wherever a code does, even inside a message", () => {
+  const mine = validatePreset({ ...BUILT_IN.find((p) => p.id === "fairy"), id: "my-one", name: "Pip é" });
+  const link = `https://example.com/toy/#voice=${encodeURIComponent(exportPreset(mine))}`;
+  assert.deepEqual(importPreset(link), mine);
+  assert.deepEqual(importPreset(`Try this voice!\n${link} It is silly.`), mine);
+  assert.throws(() => importPreset("https://example.com/#voice=%E0%A4"), /link is damaged/);
+  assert.throws(() => importPreset("https://example.com/"), /not a voice code/);
+});
