@@ -1,5 +1,6 @@
 // Voice strip on the main screen and the full voice list.
 
+import { toast } from "./toast.js";
 import { h, openSheet } from "./dom.js";
 import { chips, choice } from "./controls.js";
 import { rove } from "./rove.js";
@@ -155,10 +156,12 @@ function openImport(app, onDone) {
     h("button", { class: "pill primary", type: "button", text: "Add voice", onclick: () => {
       try {
         const p = importPreset(input.value);
-        const saved = app.library.put({ ...p, id: app.library.newId() });
+        const have = app.library.findSame(p);
+        const saved = have || app.library.put({ ...p, id: app.library.newId() });
         app.selectVoice(saved.id);
         onDone();
         sheet.close();
+        if (have) toast(`You already have ${have.name}. It is in use now.`);
       } catch (err) {
         msg.textContent = err.message;
       }

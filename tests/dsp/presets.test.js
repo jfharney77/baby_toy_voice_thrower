@@ -144,3 +144,14 @@ test("a voice link works wherever a code does, even inside a message", () => {
   assert.throws(() => importPreset("https://example.com/#voice=%E0%A4"), /link is damaged/);
   assert.throws(() => importPreset("https://example.com/"), /not a voice code/);
 });
+
+test("the library recognises a voice it already has, whatever its id", () => {
+  const lib = new VoiceLibrary();
+  const fairy = BUILT_IN.find((p) => p.id === "fairy");
+  const mine = lib.put({ ...fairy, id: "my-one", name: "Pip" });
+  const arrived = { ...importPreset(exportPreset(mine)), id: "other" };
+  assert.equal(lib.findSame(arrived).id, "my-one");
+  assert.equal(lib.findSame({ ...fairy, id: "other" }).id, "fairy");
+  assert.equal(lib.findSame({ ...arrived, name: "Pop" }), null);
+  assert.equal(lib.findSame({ ...arrived, gainDb: arrived.gainDb - 1 }), null);
+});

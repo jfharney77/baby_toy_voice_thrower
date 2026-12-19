@@ -34,12 +34,13 @@ export function openVoiceFromAddress(app) {
     openSheet("Voice link", [h("p", { class: "notice", text: "This voice link is damaged. Ask for it to be sent again." })], { id: "shared-voice-sheet" });
     return;
   }
-  const sheet = openSheet("Add this voice?", [
+  const have = app.library.findSame(preset);
+  const sheet = openSheet(have ? "You already have this voice" : "Add this voice?", [
     h("div", { class: "hero" }, h("div", { class: "hero-emoji", "aria-hidden": "true", text: preset.emoji }),
       h("p", { class: "hero-name", text: preset.name }), h("p", { class: "muted", text: describeVoice(preset).join(", ") })),
     h("div", { class: "row" },
-      h("button", { class: "pill primary", type: "button", text: "Add voice", onclick: () => {
-        const saved = app.library.put({ ...preset, id: app.library.newId() });
+      h("button", { class: "pill primary", type: "button", text: have ? "Use it" : "Add voice", onclick: () => {
+        const saved = have && app.library.get(have.id) ? have : app.library.put({ ...preset, id: app.library.newId() });
         app.selectVoice(saved.id);
         sheet.close();
         toast(`${saved.name} is ready to use.`);

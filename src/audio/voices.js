@@ -377,6 +377,13 @@ export class VoiceLibrary {
     return clean;
   }
 
+  // A voice already here with the same name, picture and sound, or null.
+  findSame(preset) {
+    const key = (p) => JSON.stringify({ ...validatePreset(p), id: "", builtIn: false });
+    const want = key(preset);
+    return [...BUILT_IN, ...this.custom].find((p) => key(p) === want) || null;
+  }
+
   // Returns what is needed to put the voice back with restore().
   remove(id) {
     const gone = { preset: this.get(id), at: this.custom.findIndex((p) => p.id === id), star: this.favourites.indexOf(id) };

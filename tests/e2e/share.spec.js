@@ -86,3 +86,28 @@ test("a voice link can be pasted where a code goes", async ({ page }) => {
   await expect(page.locator("#import-sheet")).toHaveCount(0);
   expect(await page.evaluate(() => window.__vt.preset().name)).toBe("Pip");
 });
+
+test("a voice that arrives twice is used, not added again", async ({ page }) => {
+  await open(page);
+  const link = await page.evaluate(async () => {
+    const { voiceLink } = await import("/src/ui/share.js");
+    return voiceLink({ ...window.__vt.library.get("fairy"), id: "x", name: "Pip" });
+  });
+  const sheet = page.locator("#shared-voice-sheet");
+  const follow = () => page.evaluate((h) => (location.hash = h), new URL(link).hash);
+  await follow();
+  await sheet.getByRole("button", { name: "Add voice" }).click();
+  await page.evaluate(() => window.__vt.selectVoice("bear"));
+  await follow();
+  await expect(sheet).toContainText("You already have this voice");
+  await sheet.getByRole("button", { name: "Use it" }).click();
+  const now = () => page.evaluate(() => [window.__vt.library.custom.length, window.__vt.preset().name]);
+  expect(await now()).toEqual([1, "Pip"]);
+  await page.evaluate(() => window.__vt.selectVoice("bear"));
+  await page.locator(".voice.more").click();
+  await page.getByRole("button", { name: "Add from a code or link" }).click();
+  await page.locator("#import-sheet textarea").fill(link);
+  await page.locator("#import-sheet .pill.primary").click();
+  await expect(page.locator(".toast")).toContainText("already have Pip");
+  expect(await now()).toEqual([1, "Pip"]);
+});
