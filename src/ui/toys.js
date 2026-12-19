@@ -57,7 +57,7 @@ export function openToys(app) {
     add.hidden = app.toys.toys.length >= MAX_TOYS;
   };
   const add = h("button", { class: "pill primary", type: "button", id: "toy-add", text: "Add a toy", onclick: () => {
-    const toy = app.toys.add({ name: `Toy ${app.toys.toys.length + 1}`, emoji: "🐰", voiceId: app.preset().id, volume: app.settings.volume });
+    const toy = app.toys.add({ name: app.toys.nextName(), emoji: "🐰", voiceId: app.preset().id, volume: app.settings.volume });
     app.selectToy(toy.id);
     draw();
     const input = list.querySelector(`[data-toy-name="${toy.id}"]`);

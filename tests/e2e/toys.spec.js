@@ -89,3 +89,14 @@ test("deleting a toy can be undone, and it comes back in use with its voice and 
   await expect(page.locator('[data-toy-name="toy-2"]')).toHaveValue("Bun");
   expect(errors).toEqual([]);
 });
+
+test("a toy added after one was deleted does not reuse a name in use", async ({ page }) => {
+  await open(page);
+  await page.locator("#settings-btn").click();
+  await page.locator("#open-toys").click();
+  await page.locator("#toy-add").click();
+  await page.locator("#toy-add").click();
+  await page.locator('[data-delete-toy="toy-2"]').click();
+  await page.locator("#toy-add").click();
+  expect(await page.evaluate(() => window.__vt.toys.toys.map((t) => t.name))).toEqual(["My toy", "Toy 3", "Toy 4"]);
+});

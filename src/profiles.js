@@ -74,6 +74,13 @@ export class ToyBox {
     return toy;
   }
 
+  // "Toy 2", "Toy 3"…: the first such name no toy has yet.
+  nextName() {
+    let n = this.toys.length + 1;
+    while (this.toys.some((t) => t.name.toLowerCase() === `toy ${n}`)) n++;
+    return `Toy ${n}`;
+  }
+
   update(id, change) {
     const i = this.toys.findIndex((t) => t.id === id);
     if (i < 0) return;

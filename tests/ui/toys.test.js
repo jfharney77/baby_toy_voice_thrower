@@ -43,3 +43,19 @@ test("a removed toy can be put back where it was", () => {
   assert.equal(box.restore(b, 1), false, "no room");
   assert.equal(box.toys.length, MAX_TOYS);
 });
+
+test("a new toy gets a name no other toy has", () => {
+  const box = new ToyBox(store(), { voiceId: "bear", volume: 0.4 });
+  const add = () => box.add({ name: box.nextName(), emoji: "🐰", voiceId: "normal", volume: 0.3 });
+  assert.equal(add().name, "Toy 2");
+  const three = add();
+  assert.equal(three.name, "Toy 3");
+  box.remove("toy-2");
+  assert.equal(add().name, "Toy 4", "not a second Toy 3");
+  box.update(three.id, { name: "toy 5" });
+  box.remove("toy-2");
+  assert.equal(box.nextName(), "Toy 3");
+  add();
+  add();
+  assert.equal(box.nextName(), "Toy 6", "skips a name typed in another case");
+});
