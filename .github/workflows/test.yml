@@ -1,0 +1,41 @@
+# Runs both test suites on every push and pull request.
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # Includes the check that sw.js is up to date.
+      - name: Node tests
+        run: npm test
+      # The browser tests use the installed Chrome (playwright.config.js sets
+      # channel: "chrome"). GitHub's Ubuntu runners come with it.
+      - name: Chrome version
+        run: google-chrome --version
+      - name: Browser tests
+        run: npm run test:e2e
+      - name: Keep the failure details
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: test-results/
+          retention-days: 7

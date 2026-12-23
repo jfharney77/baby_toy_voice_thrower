@@ -46,7 +46,7 @@ npm run sw           # update sw.js after changing any served file
 npm run test:e2e     # 123 browser tests in headless Chrome with a fake microphone
 ```
 
-The browser tests use the Chrome already installed on the machine (`channel: "chrome"` in `playwright.config.js`).
+The browser tests use the Chrome already installed on the machine (`channel: "chrome"` in `playwright.config.js`). GitHub Actions runs both suites on every push and pull request (`.github/workflows/test.yml`), using the Chrome that comes with GitHub's Ubuntu runners.
 
 ## What has not been tested
 
