@@ -2,7 +2,7 @@
 // The version and file list are written by `npm run sw`; do not edit them.
 
 // BEGIN GENERATED
-const VERSION = "ca0d10438440";
+const VERSION = "dac31dadb9e3";
 const FILES = [
   "icons/icon-180.png",
   "icons/icon-192.png",
@@ -62,6 +62,8 @@ const FILES = [
   "src/remote/quality.js",
   "src/remote/talker.js",
   "src/settings.js",
+  "src/speech/phrases.js",
+  "src/speech/tts.js",
   "src/tabs.js",
   "src/ui/about.js",
   "src/ui/announce.js",
@@ -82,6 +84,7 @@ const FILES = [
   "src/ui/settings-data.js",
   "src/ui/settings-look.js",
   "src/ui/settings-safety.js",
+  "src/ui/settings-speech.js",
   "src/ui/settings-talk.js",
   "src/ui/settings.js",
   "src/ui/share.js",
@@ -89,6 +92,7 @@ const FILES = [
   "src/ui/speaker.js",
   "src/ui/toast.js",
   "src/ui/toys.js",
+  "src/ui/type-to-talk.js",
   "src/ui/voices.js",
   "src/ui/wave.js",
   "src/ui/welcome.js",

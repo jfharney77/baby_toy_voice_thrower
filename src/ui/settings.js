@@ -16,6 +16,8 @@ import { aboutCard, agoText } from "./about.js";
 import { lookCard } from "./settings-look.js";
 import { TOYS_KEY } from "../profiles.js";
 import { openRemote } from "./remote.js";
+import { speechCard } from "./settings-speech.js";
+import { PHRASES_KEY } from "../speech/phrases.js";
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -90,6 +92,7 @@ export function openSettings(app) {
     ...group("Talking",
       h("div", { class: "card" }, h("h3", { text: "Microphone" }), micState, h("div", { class: "row" }, micBtn)),
       talkCard(app),
+      speechCard(app),
       item("Hands-free", "Lets you talk without holding the button. Needs a short setup with the toy in place.", "Set up hands-free", () => openHandsFreeSetup(app), "open-handsfree")),
     ...group("Sound safety",
       item("Set a safe loudness", "Plays the loudest sound the app can make so you can set your phone's volume for little ears.", "Set loudness", () => openLoudness(app), "open-loudness", "loudnessAt"),
@@ -111,7 +114,7 @@ export function openSettings(app) {
         h("p", { class: "muted", text: "Removes your saved voices, toys and settings from this phone." }),
         h("div", { class: "row" }, h("button", { class: "pill quiet", type: "button", text: "Reset app", onclick: async () => {
           if (!confirm("Remove your saved voices, toys and settings from this phone?")) return;
-          for (const key of ["vt.settings.v1", "vt.presets.v1", TOYS_KEY]) localStorage.removeItem(key);
+          for (const key of ["vt.settings.v1", "vt.presets.v1", TOYS_KEY, PHRASES_KEY]) localStorage.removeItem(key);
           await removeWorker().catch(() => {});
           location.reload();
         } })))),
@@ -336,6 +339,7 @@ export function openHandsFreeSetup(app) {
     start.disabled = true;
     try {
       if (!(await app.ensureMic())) throw new Error("The microphone is needed for hands-free.");
+      app.speech.cancel(); // it would be measured as the room
       const cal = await hf.calibrate((step) => (status.textContent = STEPS[step]));
       status.textContent = describeCalibration(cal);
       status.dataset.ok = String(!!(cal && cal.ok));

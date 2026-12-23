@@ -31,6 +31,9 @@ import { linkTabs } from "./tabs.js";
 import { watchOutputs } from "./audio/output-watch.js";
 import { openWelcome } from "./ui/welcome.js";
 import { STATE_TEXT, cleanCode, validCode, remoteAvailable } from "./remote/link.js";
+import { Speech, speechFor, speechVolume, fillName } from "./speech/tts.js";
+import { Phrases } from "./speech/phrases.js";
+import { openTypeToTalk } from "./ui/type-to-talk.js";
 
 const params = new URLSearchParams(location.search);
 const TEST = params.has("test");
@@ -39,6 +42,8 @@ const settings = loadSettings();
 const library = new VoiceLibrary(localStorage);
 const toys = new ToyBox(localStorage, { voiceId: library.get(settings.voiceId) ? settings.voiceId : "normal", volume: settings.volume });
 const engine = new Engine({ loopDelayMs: TEST ? Number(params.get("loop") || 0) : 0 });
+const speech = new Speech();
+const phrases = new Phrases(localStorage);
 
 const els = {
   talk: $("#talk"), talkLabel: $("#talk-label"), talkEmoji: $("#talk-emoji"), hint: $("#hint"),
@@ -48,7 +53,7 @@ const els = {
 };
 
 const app = {
-  engine, library, settings, toys, soundboard: null, handsFree: null, test: TEST,
+  engine, library, settings, toys, speech, phrases, soundboard: null, handsFree: null, test: TEST,
   save: () => saveSettings(settings),
   preset: () => library.get(settings.voiceId) || library.get("normal"),
   banner, clearBanner, ensureEngine, ensureMic, selectVoice, refresh, setMicWanted, openSpeaker,
@@ -64,6 +69,8 @@ const app = {
   // Sends the volume to the engine, held to the cap, and redraws the slider.
   applyVolume: ({ ramp = 0.03 } = {}) => {
     engine.setVolume(settings.volume, { cap: app.volumeCap(), ramp });
+    // A line already being spoken cannot be turned down, so it stops instead.
+    if (speech.speaking && speechVolume(settings.volume, app.volumeCap()) < app.sayVolume) speech.cancel();
     showVolume();
     if (app.handsFree.revalidate()) {
       banner("Hands-free was switched off because the volume went up. Set it up again at this volume.", { label: "Set up", run: () => openHandsFreeSetup(app) });
@@ -117,6 +124,24 @@ const app = {
   look: () => {
     applyLook(settings);
     refresh();
+  },
+  // Says a typed line with the phone's own speech. Returns why it could not,
+  // or null. Call it from a tap: iPhones only speak in response to one.
+  sayVolume: 0,
+  say: (text) => {
+    if (!speech.available) return "Typed speech is not available on this device.";
+    if (app.remote.on) return "Typed speech plays on this device, not on the remote speaker. Turn the remote speaker off to use it.";
+    if (app.handsFree.enabled) return "Turn hands-free off first. The toy would hear itself and keep talking.";
+    if (engine.talking) return "Let go of Talk first.";
+    const line = fillName(text, phrases.name);
+    if (!line.trim()) return "Type something for the toy to say.";
+    const volume = speechVolume(settings.volume, app.volumeCap());
+    if (!volume) return "The toy volume is at zero. Turn it up to hear the toy.";
+    if (app.soundboard) app.soundboard.duck();
+    app.sayVolume = volume;
+    app.lastUse = Date.now();
+    speech.say(line, { voiceURI: phrases.voiceURI, volume, ...speechFor(app.preset()) });
+    return null;
   },
 };
 
@@ -247,6 +272,7 @@ const awake = new Awake(() => settings.wakeLock && (engine.micOn || (!!app.sound
 const latch = new Latch(engine, refresh);
 app.latch = latch;
 engine.addEventListener("talk", (e) => {
+  if (e.detail) speech.cancel(); // Talk comes first
   if (settings.vibrate && navigator.vibrate) navigator.vibrate(e.detail ? 18 : [18, 60, 18]);
   app.lastUse = Date.now();
   if (!e.detail) remindLoudness();
@@ -302,6 +328,7 @@ engine.addEventListener("status", () => {
 
 const hold = bindHold(els.talk, {
   onDown: async () => {
+    speech.cancel();
     if (latch.on) {
       latch.release();
       return;
@@ -434,6 +461,7 @@ els.handsfree.addEventListener("click", async () => {
   }
   if (!(await ensureMic())) return;
   if (app.handsFree.valid) {
+    speech.cancel();
     app.handsFree.enable();
     refresh();
   } else openHandsFreeSetup(app);
@@ -448,7 +476,13 @@ $("#sounds-btn").addEventListener("click", async () => {
   }
 });
 $("#settings-btn").addEventListener("click", () => openSettings(app));
-const lock = new ChildLock($("#lock-btn"), [$(".top"), els.dim, els.mic, els.toys, els.banner, $(".voices"), els.quick, $(".controls")]);
+const typeBtn = $("#type-btn");
+typeBtn.addEventListener("click", () => openTypeToTalk(app));
+// Shown once the phone has a voice of its own; the list arrives late on some.
+const showType = () => (typeBtn.hidden = !speech.available);
+speech.addEventListener("voices", showType);
+showType();
+const lock = new ChildLock($("#lock-btn"), [$(".top"), $("#type-btn"), els.dim, els.mic, els.toys, els.banner, $(".voices"), els.quick, $(".controls")]);
 app.lock = lock;
 bindKeys({
   active: () => !$("#app").hidden && !lock.on,
@@ -467,6 +501,7 @@ let micBeforeSleep = false;
 document.addEventListener("visibilitychange", async () => {
   if (!engine.ready) return;
   if (document.hidden) {
+    speech.cancel();
     hold.release();
     app.handsFree.disable();
     if (app.soundboard) app.soundboard.duck();

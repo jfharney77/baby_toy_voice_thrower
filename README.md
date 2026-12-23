@@ -21,6 +21,7 @@ npm start            # http://localhost:8080
 - Sound safety: a highest volume, quiet hours, a loudness setup, a child lock and safety notes.
 - Light, dark, high contrast and bedtime-dim looks, five colours and three text sizes.
 - Installs to the home screen and works offline.
+- Type to talk: type a line or tap a quick phrase, and the phone's own speech says it in a pitch and speed that suit the voice in use. Only voices that run on the phone are used, so no text leaves it. This speech cannot pass through the limiter, so it is held to at most 60% of the phone's speech volume and follows the volume caps. It plays on this device only, not on a remote speaker.
 - A remote speaker: talk on one device and have the voice play on another (see below).
 - Checks: a setup check with microphone picker, a delay meter, a microphone test, and hands-free mode with its calibration.
 
@@ -38,11 +39,11 @@ The sound travels directly between the two devices over WebRTC, encrypted. The d
 ## Test it
 
 ```
-npm test             # 110 DSP, logic and pairing-service tests in Node, about 10 s
+npm test             # 127 DSP, logic and pairing-service tests in Node, about 10 s
 npm run bench        # time per audio block for every voice
 npm run calibrate    # level trim each built-in voice needs to match Normal
 npm run sw           # update sw.js after changing any served file
-npm run test:e2e     # 105 browser tests in headless Chrome with a fake microphone
+npm run test:e2e     # 123 browser tests in headless Chrome with a fake microphone
 ```
 
 The browser tests use the Chrome already installed on the machine (`channel: "chrome"` in `playwright.config.js`).
@@ -55,6 +56,7 @@ Nothing here has run on a real phone with a real Bluetooth speaker. The automate
 - the real mic-to-toy delay (Settings → Measure the delay reports it);
 - how the voices and sounds actually sound through a small speaker inside stuffing;
 - the remote speaker between two real devices: the delay it adds, whether an iPhone in speaker mode keeps playing through Bluetooth, and whether it keeps playing with the screen locked;
+- type to talk on a real phone: which voices it offers, whether they follow the pitch, how loud 60% is through the toy, and whether an iPhone keeps the Bluetooth speaker for it;
 - hands-free mode in a real room. Treat it as experimental until tried with the toy in place.
 
 Both checks have a Copy details button so the numbers can be pasted into a note.
@@ -70,7 +72,8 @@ src/audio/engine.js      AudioContext and graph: mic → voice → volume → li
 src/audio/output.js      the only connection to the speaker
 src/audio/voices.js      voice presets, validation, storage
 src/audio/sounds/, synth/  soundboard sounds and the synthesis kit
-src/ui/                  sheets: voices, designer, sounds, settings
+src/ui/                  sheets: voices, designer, sounds, settings, type to talk
+src/speech/              type to talk: speech, pitch for each voice, quick phrases
 src/profiles.js          toys; src/backup.js, src/pwa.js, src/quiet-hours.js, src/tabs.js
 sw.js                    offline copy; its file list is written by `npm run sw`
 improvements/            specs and log for the hundred improvements

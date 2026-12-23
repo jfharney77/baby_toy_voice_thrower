@@ -19,7 +19,7 @@ After changing any served file, run `npm run sw`; otherwise installed copies nev
 
 - No build step and no runtime dependencies: plain ES modules. `@playwright/test` is the only dev dependency.
 - DSP classes in `src/audio/dsp/` import nothing from Web Audio, so they run in Node tests. Worklets in `src/audio/worklets/` are thin wrappers around them.
-- Everything audible joins `output.bus` and passes the master volume and the limiter. `src/audio/output.js` makes the only connection to the speaker and the only feed to a remote speaker, both after the limiter. Keep it that way: the limiter is the hearing-safety guarantee.
+- Everything audible joins `output.bus` and passes the master volume and the limiter. `src/audio/output.js` makes the only connection to the speaker and the only feed to a remote speaker, both after the limiter. Keep it that way: the limiter is the hearing-safety guarantee. The one exception is type-to-talk, whose speech the browser plays outside Web Audio (see Open work).
 - Nothing is recorded. Audio leaves the device only through the remote speaker, and never through the server.
 - UI text goes in as text, never as HTML (`h()` in `src/ui/dom.js`).
 - Every volume change goes through `app.applyVolume()`, which applies the highest volume and quiet hours. `Output.setVolume` enforces the cap.
@@ -31,6 +31,7 @@ After changing any served file, run `npm run sw`; otherwise installed copies nev
 
 - `src/settings.js`: every setting with its default and check. `src/profiles.js`: toys. `src/pwa.js`: install, offline, updates, wake lock.
 - `src/app.js`: main screen wiring. `src/ui/`: one module per sheet or screen.
+- `src/speech/`: type-to-talk (speech synthesis, quick phrases).
 - `src/audio/`: engine, voices, soundboard, hands-free, checks.
 - `src/remote/`: remote speaker. `link.js` is the WebRTC link for both ends, `talker.js` the sending side; `src/ui/speaker.js` is the receiving screen (`?speaker=<code>`).
 - `server/signal.js`: pairing service, run by `scripts/serve.js` next to the static files.
@@ -45,6 +46,7 @@ After changing any served file, run `npm run sw`; otherwise installed copies nev
 
 - **Deploy to Railway (next step).** The Railway CLI login on the development machine had expired, so nothing is deployed. After `railway login`: create a project and service, `railway up` from the repository root, generate a domain, check `/signal/health`, then set `REMOTE_SERVER` in `src/config.js` to that address so the Pages copy can use the remote speaker too. Then test with two real devices.
 - **Real-device findings so far (iPhone + Bluetooth speaker):** with the microphone on, the iPhone played the voice through its own speaker instead of the Bluetooth speaker. The remote speaker exists to get round this: the phone beside the toy only plays sound. Whether an iPhone in speaker mode keeps using Bluetooth, and with the screen locked, is untested.
-- Not built: spec 09 (type-to-talk); the iOS audio-session experiment from spec 08; a relay (TURN) server for networks that block direct connections.
+- Type-to-talk (spec 09) is built but untested on a real phone. Its speech skips the limiter, so `src/speech/tts.js` holds it to `SPEECH_MAX` of the phone's speech volume and `app.say()` applies the volume caps. It is refused while the remote speaker or hands-free is on.
+- Not built: the iOS audio-session experiment from spec 08; a relay (TURN) server for networks that block direct connections.
 - Hands-free is refused while the remote speaker is on.
 - No listening pass has been done on the voices or sounds through a real toy speaker.
