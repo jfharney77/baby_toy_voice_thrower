@@ -57,7 +57,9 @@ export class RemoteLink extends EventTarget {
     this._sendChain = Promise.resolve();
     this._recvChain = Promise.resolve();
     this._pending = [];
-    this._retry = null;
+    this._retry = null; // talker: a new offer after a failed link
+    this._relisten = null; // reaching the pairing service again
+    this._lost = null; // giving up on a link that dropped while the other device was away
   }
 
   _set(state) {
@@ -73,6 +75,16 @@ export class RemoteLink extends EventTarget {
   start() {
     this.stop();
     this._set("joining");
+    this._listen();
+  }
+
+  // The sound link, once made, does not need the pairing service: losing the
+  // service, or finding it again after a restart, leaves a working link alone.
+  get _linked() {
+    return this.state === "connected" && !!this.pc;
+  }
+
+  _listen() {
     const es = new EventSource(`${this.base}/signal/${this.code}/${this.role}/events`);
     this._es = es;
     const data = (e) => {
@@ -82,34 +94,43 @@ export class RemoteLink extends EventTarget {
         return {};
       }
     };
-    es.addEventListener("hello", (e) => this._onPeer(!!data(e).peer));
-    es.addEventListener("peer", (e) => this._onPeer(!!data(e).present));
-    es.addEventListener("msg", (e) => {
+    const mine = (fn) => (e) => this._es === es && fn(e);
+    es.addEventListener("hello", mine((e) => this._onPeer(!!data(e).peer)));
+    es.addEventListener("peer", mine((e) => this._onPeer(!!data(e).present)));
+    es.addEventListener("msg", mine((e) => {
       const m = data(e);
       this._recvChain = this._recvChain.then(() => this._onMessage(m)).catch(() => {});
-    });
-    es.addEventListener("replaced", () => {
+    }));
+    es.addEventListener("replaced", mine(() => {
       this.stop();
       this._set("replaced");
-    });
-    es.onerror = () => {
-      if (this._es !== es) return;
-      // The sound link, once made, does not need the pairing service.
-      if (this.state !== "connected") this._set("joining");
+    }));
+    es.onerror = mine(() => {
+      if (!this._linked) this._set("joining");
       if (es.readyState === EventSource.CLOSED) {
         // The browser gave up (the service refused or is down). Try again shortly.
         es.close();
         this._es = null;
-        this._set("failed");
-        this._retry = setTimeout(() => this.start(), 5000);
+        if (!this._linked) this._set("failed");
+        clearTimeout(this._relisten);
+        this._relisten = setTimeout(() => this.state !== "off" && !this._es && this._listen(), 5000);
       }
-    };
+    });
   }
 
   stop() {
     clearTimeout(this._retry);
-    if (this._es) this._es.close();
+    clearTimeout(this._relisten);
+    const es = this._es;
     this._es = null;
+    if (es) {
+      // Say goodbye first, so the other device stops at once instead of
+      // waiting for the link to time out.
+      if (this.pc) {
+        const sent = this._send({ type: "bye", sid: this.sid });
+        Promise.race([sent, new Promise((r) => setTimeout(r, 2000))]).then(() => es.close());
+      } else es.close();
+    }
     this._closePc();
     this.peerPresent = false;
     this._set("off");
@@ -118,12 +139,42 @@ export class RemoteLink extends EventTarget {
   _onPeer(present) {
     this.peerPresent = present;
     if (!present) {
+      // Also sent when the other device is only finding a restarted service.
+      if (this._linked) return;
       this._closePc();
       this._set("waiting");
       return;
     }
-    if (this.state !== "connected") this._set("connecting");
+    if (this._linked) return; // the same device back on the service; a new one says "need"
+    this._set("connecting");
     if (this.role === "talker") this._offer();
+    else this._send({ type: "need", sid: "" });
+  }
+
+  // The link dropped: start over if the other device is still there,
+  // otherwise wait for it.
+  _dropped(pc, final) {
+    clearTimeout(this._lost);
+    if (this.peerPresent) {
+      this._set("connecting");
+      // The talker starts over; the speaker waits for its new offer.
+      if (final && this.role === "talker") {
+        clearTimeout(this._retry);
+        this._retry = setTimeout(() => this.peerPresent && this.pc === pc && this._offer(), 1000);
+      }
+      return;
+    }
+    if (final) {
+      this._closePc();
+      this._set("waiting");
+      return;
+    }
+    this._set("connecting");
+    this._lost = setTimeout(() => {
+      if (this.pc !== pc || pc.connectionState === "connected" || this.peerPresent) return;
+      this._closePc();
+      this._set("waiting");
+    }, 6000);
   }
 
   _send(msg) {
@@ -136,6 +187,7 @@ export class RemoteLink extends EventTarget {
   }
 
   _closePc() {
+    clearTimeout(this._lost);
     const pc = this.pc;
     this.pc = null;
     this.sid = null;
@@ -161,16 +213,11 @@ export class RemoteLink extends EventTarget {
     pc.onconnectionstatechange = () => {
       if (this.pc !== pc) return;
       const s = pc.connectionState;
-      if (s === "connected") this._set("connected");
-      else if (s === "disconnected") this._set("connecting");
-      else if (s === "failed") {
-        this._set("connecting");
-        // The talker starts over; the speaker waits for its new offer.
-        if (this.role === "talker" && this.peerPresent) {
-          clearTimeout(this._retry);
-          this._retry = setTimeout(() => this.peerPresent && this.pc === pc && this._offer(), 1000);
-        }
-      }
+      if (s === "connected") {
+        clearTimeout(this._lost);
+        this._set("connected");
+      } else if (s === "disconnected") this._dropped(pc, false);
+      else if (s === "failed") this._dropped(pc, true);
     };
     pc.ontrack = (e) => {
       if (this.pc !== pc) return;
@@ -201,6 +248,20 @@ export class RemoteLink extends EventTarget {
 
   async _onMessage(m) {
     if (!m || typeof m.sid !== "string") return;
+    if (m.type === "bye") {
+      // The other device stopped on purpose.
+      if (this.pc && m.sid === this.sid) {
+        this._closePc();
+        this._set("waiting");
+      }
+      return;
+    }
+    if (m.type === "need") {
+      // A speaker without a link. If ours is to an earlier copy of it (a
+      // reload), that one is gone; an offer already on its way will do.
+      if (this.role === "talker" && (!this.pc || this._linked)) await this._offer();
+      return;
+    }
     if (m.type === "offer" && this.role === "speaker" && typeof m.sdp === "string") {
       const pc = this._newPc(m.sid);
       this._set("connecting");

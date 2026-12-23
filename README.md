@@ -33,7 +33,7 @@ Talk on one device (a laptop, say) while a second device beside the toy plays th
 1. On the talking device: Settings → Remote speaker → Turn on. It shows a QR code, a letter code and a link.
 2. On the device beside the toy: connect it to the toy's speaker, scan the QR code or open the link, tap Start.
 
-The sound travels directly between the two devices over WebRTC, encrypted. The devices find each other through a small pairing service in `server/signal.js`, which `npm start` runs alongside the app's files; it relays a few short connection messages and never receives audio. A plain static host cannot run it, so either serve the app with `npm start` on a host such as Railway, or set `REMOTE_SERVER` in `src/config.js` to a server that does. Public STUN servers (Google, Cloudflare) are used to find a route between networks; there is no relay, so some mobile and corporate networks will fail to connect.
+The sound travels directly between the two devices over WebRTC, encrypted. The devices find each other through a small pairing service in `server/signal.js`, which `npm start` runs alongside the app's files; it relays a few short connection messages and never receives audio. Once two devices are linked, a restart of the pairing service does not interrupt the sound. A plain static host cannot run it, so either serve the app with `npm start` on a host such as Railway, or set `REMOTE_SERVER` in `src/config.js` to a server that does. Public STUN servers (Google, Cloudflare) are used to find a route between networks; there is no relay, so some mobile and corporate networks will fail to connect.
 
 ## Test it
 
