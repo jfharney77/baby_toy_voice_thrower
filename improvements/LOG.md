@@ -24,6 +24,7 @@ Built on 2026-12-15 in one session, in order, five at a time. Each batch was tes
 | 18 | 086 to 090 | Child safety | `tests/e2e/safety.spec.js`, `tests/ui/quiet.test.js` |
 | 19 | 091 to 095 | Accessibility | `tests/e2e/access.spec.js` |
 | 20 | 096 to 100 | Robustness, welcome | `tests/e2e/robust.spec.js`, `tests/ui/outputs.test.js` |
+| 21 | 101 | Loudness check for each toy (2026-12-27) | `tests/ui/loudness.test.js`, `tests/e2e/loudness.spec.js` |
 
 ## Not built
 

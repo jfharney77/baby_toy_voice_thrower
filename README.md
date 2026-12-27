@@ -17,7 +17,7 @@ npm start            # http://localhost:8080
 - Hold-to-talk with 25 voices, slide up to lock, and a limiter that caps output at a fixed level whatever the input.
 - A voice designer: a pitch and size pad, robot buzz, wobble, crunch, whisper, tone, echo, with undo and a Listen button that needs no microphone. Custom voices are saved on the phone and shared by link or code.
 - A soundboard of 36 synthesised sounds, 10 songs and 5 endless calm sounds with a sleep timer. No audio files. It works with the microphone off.
-- Toys: each remembers its own voice and volume.
+- Toys: each remembers its own voice, volume and loudness check.
 - Sound safety: a highest volume, quiet hours, a loudness setup, a child lock and safety notes.
 - Light, dark, high contrast and bedtime-dim looks, five colours and three text sizes.
 - Installs to the home screen and works offline.
@@ -25,7 +25,7 @@ npm start            # http://localhost:8080
 - A remote speaker: talk on one device and have the voice play on another (see below).
 - Checks: a setup check with microphone picker, a delay meter, a microphone test, and hands-free mode with its calibration.
 
-`improvements/` holds the specs for the hundred changes made after the first version, with a build log.
+`improvements/` holds the specs for the changes made after the first version, with a build log.
 
 ## Remote speaker
 
@@ -76,6 +76,6 @@ src/ui/                  sheets: voices, designer, sounds, settings, type to tal
 src/speech/              type to talk: speech, pitch for each voice, quick phrases
 src/profiles.js          toys; src/backup.js, src/pwa.js, src/quiet-hours.js, src/tabs.js
 sw.js                    offline copy; its file list is written by `npm run sw`
-improvements/            specs and log for the hundred improvements
+improvements/            specs and log for the improvements
 tests/dsp/, tests/ui/, tests/server/, tests/e2e/   Node tests and browser tests
 ```

@@ -1,14 +1,37 @@
-// Toys: each has a name, a picture, a voice and a volume. Switching toys
-// applies both. No DOM in here, so it runs in Node tests.
+// Toys: each has a name, a picture, a voice, a volume and its own loudness
+// check. Switching toys applies the voice and volume. No DOM in here, so it
+// runs in Node tests.
 
 export const TOYS_KEY = "vt.profiles.v1";
 export const MAX_TOYS = 8;
+const TALKS_FIRST = 3;
+
+// loudnessAt: when the loudness check was last done with this toy; 0 is never.
+// askIn: how many talks until the app asks for it. 0 is "ask now", and stays
+// until the parent answers; null is "answered". Values that make no sense mean
+// the check is asked for, never that it was done.
+function cleanCheck({ loudnessAt: at, askIn }) {
+  if (at === undefined && askIn === undefined) return { loudnessAt: 0, askIn: TALKS_FIRST };
+  if (typeof at !== "number" || !(at >= 0 && at <= 1e15)) return { loudnessAt: 0, askIn: 0 };
+  return { loudnessAt: at, askIn: askIn === null || (Number.isInteger(askIn) && askIn >= 0 && askIn <= TALKS_FIRST) ? askIn : 0 };
+}
+
+// Fills in toys stored before each had its own check. The one check the app
+// used to keep did not say which toy it was for, so it counts only when there
+// is a single toy, the first one. A check with no date does not count.
+function fromOldSettings(list, old) {
+  if (list.length !== 1 || list[0].id !== "toy-1") return list;
+  const check = old.loudnessDone === true
+    ? old.loudnessAt ? { loudnessAt: old.loudnessAt, askIn: null } : {}
+    : old.loudnessAsked === true ? { loudnessAt: 0, askIn: null } : {};
+  return [{ ...check, ...list[0] }];
+}
 
 export function cleanToy(t) {
   if (!t || typeof t !== "object") throw new Error("Not a toy.");
   const out = {
     id: String(t.id || ""), name: String(t.name || "").trim().slice(0, 20), emoji: String(t.emoji || "🧸").slice(0, 8),
-    voiceId: String(t.voiceId || "normal"), volume: t.volume,
+    voiceId: String(t.voiceId || "normal"), volume: t.volume, ...cleanCheck(t),
   };
   if (!/^[a-z0-9-]{1,40}$/.test(out.id) || !/^[a-z0-9-]{1,40}$/.test(out.voiceId)) throw new Error("The toy has a bad id.");
   if (!out.name) throw new Error("The toy needs a name.");
@@ -17,17 +40,20 @@ export function cleanToy(t) {
 }
 
 export class ToyBox {
-  constructor(storage, first) {
+  // `old`: settings from before they moved to each toy, or {}.
+  constructor(storage, first, old = {}) {
     this.storage = storage;
-    this.toys = [cleanToy({ id: "toy-1", name: "My toy", emoji: "🧸", ...first })];
+    const start = { id: "toy-1", name: "My toy", emoji: "🧸", ...first };
+    this.toys = [cleanToy(start)];
     this.activeId = "toy-1";
-    this.load();
+    this.load(old, [start]);
+    if (Object.keys(old).length) this.save(); // the settings will not hold them for long
   }
 
-  load() {
+  load(old = {}, start = null) {
     try {
-      const data = JSON.parse(this.storage.getItem(TOYS_KEY) || "null");
-      if (data) this._set(data.toys, data.active);
+      const data = JSON.parse(this.storage.getItem(TOYS_KEY) || "null") || (start && { toys: start });
+      if (data) this._set(fromOldSettings(data.toys, old), data.active);
     } catch {
       // Damaged data: carry on with the toys already here.
     }
@@ -86,6 +112,12 @@ export class ToyBox {
     if (i < 0) return;
     this.toys[i] = cleanToy({ ...this.toys[i], ...change, id });
     this.save();
+  }
+
+  // Asks for the loudness check after a few talks with the toy in use.
+  countTalk() {
+    const { id, askIn } = this.active;
+    if (askIn) this.update(id, { askIn: askIn - 1 });
   }
 
   // Puts a removed toy back where it was. False if there is no room or its id is taken.

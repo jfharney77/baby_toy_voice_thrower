@@ -24,6 +24,7 @@ export function reportText(app) {
     remote: app.remote.state,
     voices: app.library.custom.length,
     toys: app.toys.toys.length,
+    loudnessChecked: app.toys.toys.filter((t) => t.loudnessAt).length,
     audio: facts,
     settings,
   };

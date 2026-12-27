@@ -1,6 +1,6 @@
 # Toy Voice
 
-A web app that changes a parent's voice and plays it through a Bluetooth speaker inside a toy. `README.md` covers what it does and how to run it; `voice-thrower-brief.md` is the original idea; `specs/README.md` lists the specs and which are built; `improvements/` has the hundred later improvements, with `LOG.md`.
+A web app that changes a parent's voice and plays it through a Bluetooth speaker inside a toy. `README.md` covers what it does and how to run it; `voice-thrower-brief.md` is the original idea; `specs/README.md` lists the specs and which are built; `improvements/` has the later improvements, with `LOG.md`.
 
 This repository is public. Do not commit personal details. Commits use the GitHub no-reply address set in the repository's local git config.
 
@@ -23,6 +23,7 @@ After changing any served file, run `npm run sw`; otherwise installed copies nev
 - Nothing is recorded. Audio leaves the device only through the remote speaker, and never through the server.
 - UI text goes in as text, never as HTML (`h()` in `src/ui/dom.js`).
 - Every volume change goes through `app.applyVolume()`, which applies the highest volume and quiet hours. `Output.setVolume` enforces the cap.
+- The loudness check belongs to one toy (`loudnessAt` and `askIn` in `src/profiles.js`). A value that is missing or makes no sense means the check is asked for, never that it was done.
 - The speaker device opens no audio context and no microphone, so an iPhone keeps its Bluetooth route.
 - The service worker is skipped on localhost unless the address has `?sw=1`.
 - The test hook is `?test=1` (exposes `window.__vt`, and `window.__vtSpeaker` in speaker mode); `&loop=<ms>` feeds the app's own delayed output back as the microphone.

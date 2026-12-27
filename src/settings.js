@@ -15,7 +15,6 @@ const SCHEMA = {
   micId: [null, (v) => v === null || text(500)(v)],
   voiceId: ["normal", text(40)],
   setupDone: [false, bool],
-  loudnessDone: [false, bool],
   micWanted: [true, bool],
   remoteOn: [false, bool],
   remoteCode: ["", text(12)],
@@ -47,12 +46,9 @@ const SCHEMA = {
   quietFrom: ["19:30", time],
   quietTo: ["07:00", time],
   quietMax: [0.4, num(0.1, 1)],
-  talkCount: [0, num(0, 1e9)],
-  loudnessAsked: [false, bool],
   welcomed: [false, bool],
-  // When each check was last finished, in milliseconds.
+  // When each check was last finished, in milliseconds. The loudness check is kept with each toy.
   setupAt: [0, num(0, 1e15)],
-  loudnessAt: [0, num(0, 1e15)],
   delayAt: [0, num(0, 1e15)],
 };
 
@@ -63,6 +59,19 @@ export function cleanSettings(data) {
     out[key] = v !== undefined && ok(v) ? v : Array.isArray(fallback) ? [...fallback] : fallback;
   }
   return out;
+}
+
+// Settings that have since moved to each toy, as an older version stored them.
+// They go from storage the next time settings are saved.
+const MOVED = ["loudnessDone", "loudnessAt", "loudnessAsked"];
+
+export function movedSettings(storage = globalThis.localStorage) {
+  try {
+    const data = JSON.parse(storage.getItem(SETTINGS_KEY)) || {};
+    return Object.fromEntries(MOVED.filter((k) => data[k] !== undefined).map((k) => [k, data[k]]));
+  } catch {
+    return {};
+  }
 }
 
 export function loadSettings(storage = globalThis.localStorage) {

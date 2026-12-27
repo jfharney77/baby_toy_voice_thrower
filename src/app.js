@@ -7,7 +7,7 @@ import { Soundboard } from "./audio/soundboard.js";
 import { HandsFreeController, TRIP_TEXT } from "./audio/hands-free.js";
 import { listMics, micErrorMessage, micSupported } from "./audio/devices.js";
 import { pickPreferredMic, looksBluetooth, assessRoute } from "./audio/route-check.js";
-import { loadSettings, saveSettings } from "./settings.js";
+import { loadSettings, movedSettings, saveSettings } from "./settings.js";
 import { $, bindHold, fillRange } from "./ui/dom.js";
 import { renderVoiceStrip, openVoices } from "./ui/voices.js";
 import { openSoundboard, renderQuickSounds, renderNowPlaying } from "./ui/soundboard.js";
@@ -40,7 +40,7 @@ const TEST = params.has("test");
 
 const settings = loadSettings();
 const library = new VoiceLibrary(localStorage);
-const toys = new ToyBox(localStorage, { voiceId: library.get(settings.voiceId) ? settings.voiceId : "normal", volume: settings.volume });
+const toys = new ToyBox(localStorage, { voiceId: library.get(settings.voiceId) ? settings.voiceId : "normal", volume: settings.volume }, movedSettings());
 const engine = new Engine({ loopDelayMs: TEST ? Number(params.get("loop") || 0) : 0 });
 const speech = new Speech();
 const phrases = new Phrases(localStorage);
@@ -56,7 +56,7 @@ const app = {
   engine, library, settings, toys, speech, phrases, soundboard: null, handsFree: null, test: TEST,
   save: () => saveSettings(settings),
   preset: () => library.get(settings.voiceId) || library.get("normal"),
-  banner, clearBanner, ensureEngine, ensureMic, selectVoice, refresh, setMicWanted, openSpeaker,
+  banner, clearBanner, askLoudness, ensureEngine, ensureMic, selectVoice, refresh, setMicWanted, openSpeaker,
   setMicGain: (v) => {
     settings.micGain = v;
     app.save();
@@ -83,6 +83,7 @@ const app = {
     settings.volume = toy.volume;
     app.applyVolume({ ramp: 0.4 });
     selectVoice(library.get(toy.voiceId) ? toy.voiceId : "normal");
+    askLoudness();
   },
   restore: ({ settings: next, voices, stars, toys: box }) => {
     app.handsFree.disable();
@@ -96,6 +97,7 @@ const app = {
     app.applySounds();
     engine.setMicGain(settings.micGain);
     app.look();
+    askLoudness();
   },
   applySounds: () => {
     if (!app.soundboard) return;
@@ -158,9 +160,12 @@ app.handsFree = new HandsFreeController(engine, () => ({
 // --- Banner ------------------------------------------------------------------
 
 let bannerAction = null;
-function banner(text, action = null) {
+let bannerClosed = null;
+// `onClose` runs when the reader closes the message, not when it is replaced.
+function banner(text, action = null, onClose = null) {
   els.bannerText.textContent = text;
   bannerAction = action;
+  bannerClosed = onClose;
   els.bannerAction.hidden = !action;
   if (action) els.bannerAction.textContent = action.label;
   els.banner.hidden = false;
@@ -168,8 +173,13 @@ function banner(text, action = null) {
 function clearBanner() {
   els.banner.hidden = true;
   bannerAction = null;
+  bannerClosed = null;
 }
-els.bannerClose.addEventListener("click", clearBanner);
+els.bannerClose.addEventListener("click", () => {
+  const closed = bannerClosed;
+  clearBanner();
+  if (closed) closed();
+});
 els.bannerAction.addEventListener("click", () => {
   const a = bannerAction;
   clearBanner();
@@ -257,15 +267,21 @@ engine.addEventListener("trip", () => {
 });
 engine.addEventListener("state", refresh);
 
-// After a few talks, offer the loudness check once if it has not been done.
-function remindLoudness() {
-  if (settings.loudnessDone || settings.loudnessAsked) return;
-  settings.talkCount++;
-  if (settings.talkCount >= 3) {
-    settings.loudnessAsked = true;
-    banner("The toy sits close to your child's ear. Take a moment to set a safe loudness.", { label: "Set loudness", run: () => openLoudness(app) });
-  }
-  app.save();
+// Shows the message asking for the loudness check if the toy in use needs it,
+// and takes it down if not. Other messages may cover it, so it comes back after
+// each talk until the check is done or the message is closed.
+let asking = null;
+function askLoudness() {
+  const toy = toys.active;
+  const text = toys.toys.length > 1
+    ? `${toy.name} sits close to your child's ear. Take a moment to set a safe loudness for this toy.`
+    : "The toy sits close to your child's ear. Take a moment to set a safe loudness.";
+  const shown = !els.banner.hidden && els.bannerText.textContent === asking;
+  if (shown && toy.askIn === 0 && text === asking) return;
+  if (shown) clearBanner();
+  if (toy.askIn !== 0 || !els.banner.hidden) return;
+  asking = text;
+  banner(text, { label: "Set loudness", run: () => openLoudness(app) }, () => toys.update(toys.activeId, { askIn: null }));
 }
 
 const awake = new Awake(() => settings.wakeLock && (engine.micOn || (!!app.soundboard && app.soundboard.anyPlaying)));
@@ -275,7 +291,10 @@ engine.addEventListener("talk", (e) => {
   if (e.detail) speech.cancel(); // Talk comes first
   if (settings.vibrate && navigator.vibrate) navigator.vibrate(e.detail ? 18 : [18, 60, 18]);
   app.lastUse = Date.now();
-  if (!e.detail) remindLoudness();
+  if (!e.detail) {
+    toys.countTalk();
+    askLoudness();
+  }
   refresh();
 });
 
@@ -581,6 +600,7 @@ const tabs = linkTabs({
     app.applyVolume();
     app.applySounds();
     app.look();
+    askLoudness();
   },
 });
 
@@ -598,6 +618,8 @@ function watchSpeakers() {
 
 if (!window.AudioContext || !window.AudioWorkletNode) banner("This browser cannot run the voice changer. Try a current version of Safari or Chrome.");
 else if (!micSupported() && !engine.loopDelayMs) banner("The microphone does not work here because the page is not secure, or the browser blocks it. Sounds still work. To talk, open the app over HTTPS.");
+
+askLoudness();
 
 let surprised = false;
 function surprise(e) {

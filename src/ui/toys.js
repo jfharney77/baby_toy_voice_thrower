@@ -4,6 +4,7 @@ import { h, openSheet } from "./dom.js";
 import { pictureButton } from "./pictures.js";
 import { toast } from "./toast.js";
 import { MAX_TOYS } from "../profiles.js";
+import { agoText } from "./about.js";
 
 export function renderToys(app, el) {
   const { toys, activeId } = app.toys;
@@ -34,6 +35,7 @@ export function openToys(app) {
       return h("div", { class: "card" },
         h("div", { class: "row nowrap" }, picture.el, name),
         h("p", { class: "muted", text: `${voice.name} voice at ${Math.round(t.volume * 100)}%${on ? ". In use now." : ""}` }),
+        h("p", { class: "muted", dataset: { toyCheck: t.id }, text: `Loudness check: ${agoText(t.loudnessAt).toLowerCase()}.` }),
         h("div", { class: "row" },
           on ? null : h("button", { class: "pill", type: "button", text: "Use", dataset: { useToy: t.id }, onclick: () => {
             app.selectToy(t.id);
@@ -66,7 +68,7 @@ export function openToys(app) {
   } });
   draw();
   openSheet("Toys", [
-    h("p", { class: "muted", text: "Each toy remembers its own voice and volume. Pick the toy, then set them on the main screen." }),
+    h("p", { class: "muted", text: "Each toy remembers its own voice, volume and loudness check. Pick the toy, then set its voice and volume on the main screen." }),
     list, h("div", { class: "row" }, add),
     h("p", { class: "muted", text: "The app cannot choose the speaker. Connect the right toy's speaker in your phone's Bluetooth settings." }),
   ], { id: "toys-sheet" });

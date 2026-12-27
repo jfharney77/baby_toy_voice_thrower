@@ -71,13 +71,16 @@ export function openSettings(app) {
   });
   drawMic();
 
-  // `at` names the setting that holds when the check was last finished.
+  // `at` names when the check was last finished: kept with the toy in use for
+  // the loudness check, and in the settings for the others.
   const notes = [];
   const item = (title, text, label, run, id, at = null) => {
     const when = at ? h("p", { class: "when", dataset: { when: at } }) : null;
     if (at) notes.push(() => {
-      when.textContent = agoText(app.settings[at]);
-      when.classList.toggle("done", !!app.settings[at]);
+      const toy = at === "loudnessAt" ? app.toys.active : null;
+      const time = (toy || app.settings)[at];
+      when.textContent = toy && app.toys.toys.length > 1 ? `${toy.name}: ${agoText(time).toLowerCase()}` : agoText(time);
+      when.classList.toggle("done", !!time);
     });
     return h("div", { class: "card" },
       h("div", { class: "row spread" }, h("h3", { text: title }), when), h("p", { class: "muted", text }),
@@ -87,7 +90,7 @@ export function openSettings(app) {
   const drawNotes = () => notes.forEach((f) => f());
 
   const sheet = openSheet("Settings", [
-    ...group("Toys", item("Your toys", "Give each toy its own name, voice and volume.", "Edit toys", () => openToys(app), "open-toys")),
+    ...group("Toys", item("Your toys", "Give each toy its own name, voice, volume and loudness check.", "Edit toys", () => openToys(app), "open-toys")),
     ...group("Look", lookCard(app)),
     ...group("Talking",
       h("div", { class: "card" }, h("h3", { text: "Microphone" }), micState, h("div", { class: "row" }, micBtn)),
@@ -95,7 +98,7 @@ export function openSettings(app) {
       speechCard(app),
       item("Hands-free", "Lets you talk without holding the button. Needs a short setup with the toy in place.", "Set up hands-free", () => openHandsFreeSetup(app), "open-handsfree")),
     ...group("Sound safety",
-      item("Set a safe loudness", "Plays the loudest sound the app can make so you can set your phone's volume for little ears.", "Set loudness", () => openLoudness(app), "open-loudness", "loudnessAt"),
+      item("Set a safe loudness", "Plays the loudest sound the app can make so you can set your phone's volume for little ears. Do it once with each toy.", "Set loudness", () => openLoudness(app), "open-loudness", "loudnessAt"),
       safetyCard(app)),
     ...group("Checks",
       item("Check setup", "Confirms the phone is using its own microphone and the toy's speaker.", "Check setup", () => openSetupCheck(app), "open-setup", "setupAt"),
@@ -241,6 +244,7 @@ export async function openSetupCheck(app) {
 // --- Loudness setup ----------------------------------------------------------
 
 export async function openLoudness(app) {
+  const toy = app.toys.active;
   let noise = null;
   const stop = () => {
     if (noise) noise.stop();
@@ -266,13 +270,13 @@ export async function openLoudness(app) {
     }
   });
   openSheet("Set a safe loudness", [
+    app.toys.toys.length > 1 ? h("p", { id: "loudness-toy", text: `This check is for ${toy.name}. Connect its speaker first.` }) : null,
     h("p", { text: "Put the toy at arm's length, then play the test sound. It is the loudest the app will ever be, whatever the volume slider says." }),
     btn, status,
     h("p", { class: "muted", text: "This is a guide only. The app cannot measure how loud the toy is at your child's ear, and changing your phone's volume later changes it. Keep the toy at talking level; it is often right beside your child's head." }),
     h("button", { class: "pill", type: "button", text: "That sounds right", onclick: (e) => {
-      app.settings.loudnessDone = true;
-      app.settings.loudnessAt = Date.now();
-      app.save();
+      app.toys.update(toy.id, { loudnessAt: Date.now(), askIn: null });
+      app.askLoudness();
       e.target.closest("dialog").close();
     } }),
   ], { id: "loudness-sheet", onClose: stop });
