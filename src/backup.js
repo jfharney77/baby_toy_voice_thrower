@@ -3,7 +3,7 @@
 // if any voice in it is bad. No DOM in here, so it runs in Node tests.
 
 import { cleanSettings } from "./settings.js";
-import { cleanToy, MAX_TOYS } from "./profiles.js";
+import { cleanToy, withOldSounds, MAX_TOYS } from "./profiles.js";
 import { validatePreset } from "./audio/voices.js";
 
 const MAX_VOICES = 200;
@@ -45,14 +45,16 @@ export function readBackup(text, currentSettings) {
   } catch (err) {
     throw new Error(`A voice in that backup is not valid. ${err.message}`);
   }
+  // Before each toy had its own stars, a backup kept one list with the settings.
+  const sounds = data.settings ? data.settings.starSounds : undefined;
   let toys = null;
   if (data.toys !== undefined) {
     const { active, list } = data.toys || {};
     if (!Array.isArray(list) || !list.length || list.length > MAX_TOYS) throw new Error("The toys in that backup are not valid.");
-    toys = { active: String(active), list: list.map(cleanToy) };
+    toys = { active: String(active), list: withOldSounds(list, sounds).map(cleanToy) };
     if (new Set(toys.list.map((t) => t.id)).size !== list.length) throw new Error("The toys in that backup are not valid.");
   }
   const settings = cleanSettings(data.settings);
   for (const k of PRIVATE) settings[k] = currentSettings[k];
-  return { settings, toys, voices, stars: data.stars.filter((s) => typeof s === "string") };
+  return { settings, toys, sounds, voices, stars: data.stars.filter((s) => typeof s === "string") };
 }

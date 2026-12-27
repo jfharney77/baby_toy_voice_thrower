@@ -90,7 +90,7 @@ export function openSettings(app) {
   const drawNotes = () => notes.forEach((f) => f());
 
   const sheet = openSheet("Settings", [
-    ...group("Toys", item("Your toys", "Give each toy its own name, voice, volume and loudness check.", "Edit toys", () => openToys(app), "open-toys")),
+    ...group("Toys", item("Your toys", "Give each toy its own name, voice, volume, starred sounds and loudness check.", "Edit toys", () => openToys(app), "open-toys")),
     ...group("Look", lookCard(app)),
     ...group("Talking",
       h("div", { class: "card" }, h("h3", { text: "Microphone" }), micState, h("div", { class: "row" }, micBtn)),

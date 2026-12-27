@@ -1,5 +1,5 @@
-// Soundboard sheet: tabs of large tiles, and the starred sounds shown on the
-// main screen.
+// Soundboard sheet: tabs of large tiles, and the starred sounds of the toy in
+// use, shown on the main screen.
 
 import { h, openSheet } from "./dom.js";
 import { rove } from "./rove.js";
@@ -15,7 +15,7 @@ export function timeLeft(ms) {
 const QUICK = 4;
 let lastTab = "animals";
 
-const starred = (app) => app.settings.starSounds.map(findSound).filter(Boolean);
+const starred = (app) => app.toys.active.sounds.map(findSound).filter(Boolean);
 
 export function renderQuickSounds(app, el) {
   const list = starred(app).slice(0, QUICK);
@@ -61,14 +61,12 @@ export function openSoundboard(app) {
 
   const tile = (sound) => {
     const star = h("button", {
-      class: "fav", type: "button", text: "⭐", "aria-label": `Star ${sound.name}`, "aria-pressed": String(s.starSounds.includes(sound.id)), dataset: { star: sound.id },
+      class: "fav", type: "button", text: "⭐", "aria-label": `Star ${sound.name}`, "aria-pressed": String(app.toys.active.sounds.includes(sound.id)), dataset: { star: sound.id },
       onclick: () => {
-        const on = s.starSounds.includes(sound.id);
-        s.starSounds = on ? s.starSounds.filter((id) => id !== sound.id) : [...s.starSounds, sound.id].slice(-40);
-        app.save();
+        app.toys.toggleSound(sound.id);
         app.refresh();
         if (lastTab === "starred") draw();
-        else star.setAttribute("aria-pressed", String(!on));
+        else star.setAttribute("aria-pressed", String(app.toys.active.sounds.includes(sound.id)));
       },
     });
     return h("div", { class: "tile-cell" }, h("button", {
@@ -134,6 +132,7 @@ export function openSoundboard(app) {
   openSheet("Sounds", [
     tabs, grid, extras, level,
     h("p", { class: "muted", text: "These play through the toy without the microphone. The first four starred sounds also sit under the Talk button." }),
+    app.toys.toys.length > 1 ? h("p", { class: "muted", id: "sounds-toy", text: `Stars are kept for each toy. These are for ${app.toys.active.name}.` }) : null,
     h("div", { class: "sticky-stop" }, stop),
   ], { id: "sounds-sheet", onClose: () => {
     board.removeEventListener("change", onChange);

@@ -35,7 +35,6 @@ const SCHEMA = {
   // Voices and sounds
   recents: [[], ids(8)],
   voiceSort: ["suggested", oneOf("suggested", "name", "pitch")],
-  starSounds: [[], ids(40)],
   soundLevel: [1, num(0, 1)],
   songRepeat: [false, bool],
   songSpeed: ["normal", oneOf("slow", "normal", "fast")],
@@ -63,7 +62,7 @@ export function cleanSettings(data) {
 
 // Settings that have since moved to each toy, as an older version stored them.
 // They go from storage the next time settings are saved.
-const MOVED = ["loudnessDone", "loudnessAt", "loudnessAsked"];
+const MOVED = ["loudnessDone", "loudnessAt", "loudnessAsked", "starSounds"];
 
 export function movedSettings(storage = globalThis.localStorage) {
   try {

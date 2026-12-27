@@ -2,7 +2,7 @@
 
 Improvements to Toy Voice. The first 100, 39 of them visual, were built in batches of five; later ones follow from 101. Each has its own spec. `LOG.md` records what was built in each batch and what is left.
 
-Built: 101 of 101.
+Built: 102 of 102.
 
 | # | Improvement | Kind | Batch | Status |
 |---|---|---|---|---|
@@ -107,3 +107,4 @@ Built: 101 of 101.
 | 099 | [Speaker disconnected notice](099-speaker-disconnected-notice.md) | Function | 20 | Built |
 | 100 | [Friendly empty and error states](100-friendly-empty-and-error-states.md) | Visual | 20 | Built |
 | 101 | [Loudness check for each toy](101-loudness-check-for-each-toy.md) | Function | 21 | Built |
+| 102 | [Quick sounds for each toy](102-quick-sounds-for-each-toy.md) | Function | 21 | Built |
