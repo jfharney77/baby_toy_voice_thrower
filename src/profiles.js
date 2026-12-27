@@ -129,6 +129,11 @@ export class ToyBox {
     this.update(id, { sounds: sounds.includes(sound) ? sounds.filter((s) => s !== sound) : [...sounds, sound].slice(-MAX_SOUNDS) });
   }
 
+  // The check counts for one phone. Asks at once for every toy without one.
+  askUnchecked() {
+    for (const t of this.toys) if (!t.loudnessAt) this.update(t.id, { askIn: 0 });
+  }
+
   // Asks for the loudness check after a few talks with the toy in use.
   countTalk() {
     const { id, askIn } = this.active;

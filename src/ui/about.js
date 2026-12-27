@@ -13,7 +13,7 @@ export function agoText(at, now = Date.now()) {
 
 // Everything useful for a problem report. Names, codes and device names stay out.
 export function reportText(app) {
-  const { micId, remoteCode, speakerCode, ...settings } = app.settings;
+  const { micId, remoteCode, speakerCode, phoneId, ...settings } = app.settings;
   const { micLabel, micId: id, ...facts } = app.engine.facts();
   const lines = {
     app: `Toy Voice ${VERSION}`,

@@ -85,10 +85,11 @@ const app = {
     selectVoice(library.get(toy.voiceId) ? toy.voiceId : "normal");
     askLoudness();
   },
-  restore: ({ settings: next, voices, stars, sounds, toys: box }) => {
+  restore: ({ settings: next, samePhone, voices, stars, sounds, toys: box }) => {
     app.handsFree.disable();
     if (box) toys.replace(box.list, box.active);
     else if (sounds) for (const t of toys.toys) toys.update(t.id, { sounds }); // a backup from before there were toys
+    if (!samePhone) toys.askUnchecked();
     library.replace(voices, stars);
     Object.assign(settings, next);
     if (!library.get(settings.voiceId)) settings.voiceId = "normal";

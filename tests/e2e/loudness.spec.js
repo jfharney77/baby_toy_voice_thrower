@@ -81,3 +81,44 @@ test("a check from an older version stays with a single toy and is asked again f
   await page.locator("#settings-btn").click();
   await expect(page.locator('[data-when="loudnessAt"]')).toHaveText("a: not done yet");
 });
+
+test("a backup asks for the check again on another phone, for each toy, and not on its own", async ({ page, browser }) => {
+  page.on("dialog", (d) => d.accept());
+  await open(page);
+  await addBunny(page);
+  await page.evaluate(() => window.__vt.toys.toys.forEach((t) => window.__vt.toys.update(t.id, { loudnessAt: Date.now(), askIn: null })));
+  await page.locator("#settings-btn").click();
+  const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#backup-save").click()]);
+  const file = await download.path();
+  await page.locator("#backup-file").setInputFiles(file);
+  await expect(page.locator(".toast")).toHaveText("Backup restored.");
+  await expect(page.locator('[data-when="loudnessAt"]')).toHaveText("Bunny: done today");
+
+  // Another browser profile stands in for another phone. Its own check was done.
+  const other = await browser.newContext({ viewport: { width: 400, height: 820 }, reducedMotion: "reduce" });
+  const phone = await other.newPage();
+  phone.on("dialog", (d) => d.accept());
+  await open(phone, { settings: { setupDone: true, loudnessDone: true, loudnessAt: Date.now() } });
+  await phone.locator("#settings-btn").click();
+  await expect(phone.locator('[data-when="loudnessAt"]')).toHaveText("Done today");
+  await phone.locator("#backup-file").setInputFiles(file);
+  await expect(phone.locator(".toast")).toContainText("Set a safe loudness again");
+  await expect(phone.locator('[data-when="loudnessAt"]')).toHaveText("Bunny: not done yet");
+  await phone.locator(".toast button").click();
+  await expect(phone.locator("#loudness-toy")).toContainText("Bunny");
+  await phone.getByRole("button", { name: "That sounds right" }).click();
+  await expect(phone.locator('[data-when="loudnessAt"]')).toHaveText("Bunny: done today");
+  await phone.keyboard.press("Escape");
+  await expect(phone.locator("#banner")).toBeHidden();
+
+  // The other toy is asked about when it is picked, and again after a reload.
+  await phone.locator('[data-toy="toy-1"]').click();
+  await expect(phone.locator("#banner-text")).toContainText("My toy sits close");
+  await phone.reload();
+  await expect(phone.locator("#banner-text")).toContainText("My toy sits close");
+  await phone.locator("#banner-close").click();
+  await phone.reload();
+  await phone.waitForFunction(() => !!window.__vt);
+  await expect(phone.locator("#banner")).toBeHidden();
+  await other.close();
+});

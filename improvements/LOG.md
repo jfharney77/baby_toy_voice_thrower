@@ -24,7 +24,7 @@ Built on 2026-12-15 in one session, in order, five at a time. Each batch was tes
 | 18 | 086 to 090 | Child safety | `tests/e2e/safety.spec.js`, `tests/ui/quiet.test.js` |
 | 19 | 091 to 095 | Accessibility | `tests/e2e/access.spec.js` |
 | 20 | 096 to 100 | Robustness, welcome | `tests/e2e/robust.spec.js`, `tests/ui/outputs.test.js` |
-| 21 | 101 to 102 | Loudness check and quick sounds for each toy (2026-12-27) | `tests/ui/loudness.test.js`, `tests/ui/toy-sounds.test.js`, `tests/e2e/loudness.spec.js`, `tests/e2e/toy-sounds.spec.js` |
+| 21 | 101 to 103 | Loudness check and quick sounds for each toy, the check on a new phone (2026-12-27) | `tests/ui/loudness.test.js`, `tests/ui/toy-sounds.test.js`, `tests/e2e/loudness.spec.js`, `tests/e2e/toy-sounds.spec.js` |
 
 ## Not built
 
@@ -38,6 +38,7 @@ The automated tests run in desktop Chrome with a fake microphone. These need a p
 - sliding up to lock, dragging sheets and the pitch pad with a thumb;
 - installing on an iPhone: the microphone permission and Bluetooth routing may differ from Safari;
 - whether the wake lock and vibration work on your phone (iPhones have no vibration for web pages);
+- whether the phone keeps a separate volume for each Bluetooth speaker, which the loudness check for each toy relies on;
 - scanning the QR code with a phone camera (a separate decoder, OpenCV, read it correctly).
 
 ## Found while testing

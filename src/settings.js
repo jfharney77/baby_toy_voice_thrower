@@ -19,6 +19,9 @@ const SCHEMA = {
   remoteOn: [false, bool],
   remoteCode: ["", text(12)],
   speakerCode: ["", text(12)],
+  // A random name for this phone, made when it first saves a backup, so that
+  // loading the backup can tell whether it came from here.
+  phoneId: ["", text(40)],
   // Look
   theme: ["auto", oneOf("auto", "light", "dark")],
   dim: [false, bool],
@@ -51,11 +54,14 @@ const SCHEMA = {
   delayAt: [0, num(0, 1e15)],
 };
 
+// Whether a stored value is there and makes sense.
+export const goodSetting = (key, v) => v !== undefined && SCHEMA[key][1](v);
+
 export function cleanSettings(data) {
   const out = {};
-  for (const [key, [fallback, ok]] of Object.entries(SCHEMA)) {
+  for (const [key, [fallback]] of Object.entries(SCHEMA)) {
     const v = data && typeof data === "object" ? data[key] : undefined;
-    out[key] = v !== undefined && ok(v) ? v : Array.isArray(fallback) ? [...fallback] : fallback;
+    out[key] = goodSetting(key, v) ? v : Array.isArray(fallback) ? [...fallback] : fallback;
   }
   return out;
 }

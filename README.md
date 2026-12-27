@@ -18,7 +18,7 @@ npm start            # http://localhost:8080
 - A voice designer: a pitch and size pad, robot buzz, wobble, crunch, whisper, tone, echo, with undo and a Listen button that needs no microphone. Custom voices are saved on the phone and shared by link or code.
 - A soundboard of 36 synthesised sounds, 10 songs and 5 endless calm sounds with a sleep timer. No audio files. It works with the microphone off.
 - Toys: each remembers its own voice, volume, starred sounds and loudness check.
-- Sound safety: a highest volume, quiet hours, a loudness setup, a child lock and safety notes.
+- Sound safety: a highest volume, quiet hours, a loudness setup for each toy that is asked for again on a new phone, a child lock and safety notes.
 - Light, dark, high contrast and bedtime-dim looks, five colours and three text sizes.
 - Installs to the home screen and works offline.
 - Type to talk: type a line or tap a quick phrase, and the phone's own speech says it in a pitch and speed that suit the voice in use. Only voices that run on the phone are used, so no text leaves it. This speech cannot pass through the limiter, so it is held to at most 60% of the phone's speech volume and follows the volume caps. It plays on this device only, not on a remote speaker.
@@ -39,11 +39,11 @@ The sound travels directly between the two devices over WebRTC, encrypted. The d
 ## Test it
 
 ```
-npm test             # 127 DSP, logic and pairing-service tests in Node, about 10 s
+npm test             # 140 DSP, logic and pairing-service tests in Node, about 10 s
 npm run bench        # time per audio block for every voice
 npm run calibrate    # level trim each built-in voice needs to match Normal
 npm run sw           # update sw.js after changing any served file
-npm run test:e2e     # 123 browser tests in headless Chrome with a fake microphone
+npm run test:e2e     # 130 browser tests in headless Chrome with a fake microphone
 ```
 
 The browser tests use the Chrome already installed on the machine (`channel: "chrome"` in `playwright.config.js`). GitHub Actions runs both suites on every push and pull request (`.github/workflows/test.yml`), using the Chrome that comes with GitHub's Ubuntu runners.

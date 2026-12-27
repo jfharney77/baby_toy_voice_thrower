@@ -2,18 +2,30 @@
 // every value through the same checks as storage, and rejects the whole file
 // if any voice in it is bad. No DOM in here, so it runs in Node tests.
 
-import { cleanSettings } from "./settings.js";
+import { cleanSettings, goodSetting } from "./settings.js";
 import { cleanToy, withOldSounds, MAX_TOYS } from "./profiles.js";
 import { validatePreset } from "./audio/voices.js";
 
 const MAX_VOICES = 200;
 // Tied to one device or one pairing, so never saved or restored.
-const PRIVATE = ["micId", "remoteOn", "remoteCode", "speakerCode"];
+const PRIVATE = ["micId", "remoteOn", "remoteCode", "speakerCode", "phoneId"];
+// Settings that decide how loud the toy can be.
+const LOUDNESS = ["volume", "maxVolume", "quietOn", "quietFrom", "quietTo", "quietMax"];
+
+export const newPhoneId = () => [...crypto.getRandomValues(new Uint8Array(12))].map((b) => b.toString(16).padStart(2, "0")).join("");
+
+// A loudness setting that the backup lacks, or that makes no sense in it, stays
+// as it is on this phone, or goes to the app's default if that is quieter.
+function keepQuiet(settings, given, current) {
+  for (const k of LOUDNESS) {
+    if (!goodSetting(k, given ? given[k] : undefined)) settings[k] = typeof current[k] === "number" ? Math.min(current[k], settings[k]) : current[k];
+  }
+}
 
 export function makeBackup({ settings, library, toys }) {
   const keep = { ...settings };
   for (const k of PRIVATE) delete keep[k];
-  return JSON.stringify({ app: "toy-voice", version: 1, settings: keep, voices: library.custom, stars: library.favourites, toys: { active: toys.activeId, list: toys.toys } }, null, 1);
+  return JSON.stringify({ app: "toy-voice", version: 1, phone: settings.phoneId || undefined, settings: keep, voices: library.custom, stars: library.favourites, toys: { active: toys.activeId, list: toys.toys } }, null, 1);
 }
 
 // "toy-voice-backup-2026-01-05.json", by the phone's own calendar.
@@ -47,14 +59,19 @@ export function readBackup(text, currentSettings) {
   }
   // Before each toy had its own stars, a backup kept one list with the settings.
   const sounds = data.settings ? data.settings.starSounds : undefined;
+  // The loudness check depends on the phone as well as the toy, so checks count
+  // only in a backup that says it was made here.
+  const samePhone = !!data.phone && data.phone === currentSettings.phoneId;
   let toys = null;
   if (data.toys !== undefined) {
     const { active, list } = data.toys || {};
     if (!Array.isArray(list) || !list.length || list.length > MAX_TOYS) throw new Error("The toys in that backup are not valid.");
     toys = { active: String(active), list: withOldSounds(list, sounds).map(cleanToy) };
+    if (!samePhone) toys.list = toys.list.map((t) => ({ ...t, loudnessAt: 0, askIn: 0 }));
     if (new Set(toys.list.map((t) => t.id)).size !== list.length) throw new Error("The toys in that backup are not valid.");
   }
   const settings = cleanSettings(data.settings);
+  keepQuiet(settings, data.settings, currentSettings);
   for (const k of PRIVATE) settings[k] = currentSettings[k];
-  return { settings, toys, sounds, voices, stars: data.stars.filter((s) => typeof s === "string") };
+  return { settings, samePhone, toys, sounds, voices, stars: data.stars.filter((s) => typeof s === "string") };
 }
