@@ -40,6 +40,10 @@ export function openSheet(title, content, { onClose = null, id = null } = {}) {
     if (onClose) onClose();
   });
   document.dispatchEvent(new Event("sheetopen"));
+  // The browser reports a close a moment after it happens, so a sheet that has
+  // just closed can still be on the page. Take it off now, or two sheets could
+  // share an id. Its close event, and so onClose, still follows.
+  for (const old of document.querySelectorAll("dialog.sheet:not([open])")) old.remove();
   document.body.append(dialog);
   dialog.showModal();
   document.dispatchEvent(new Event("sheetopened"));
