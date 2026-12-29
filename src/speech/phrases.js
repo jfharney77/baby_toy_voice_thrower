@@ -61,6 +61,12 @@ export class Phrases {
     return true;
   }
 
+  // Swaps in the phrases and name from a backup; the speaking voice stays.
+  replace({ list, name }) {
+    Object.assign(this, cleanPhrases({ list, name, voiceURI: this.voiceURI }));
+    this.save();
+  }
+
   setName(name) {
     this.name = String(name || "").trim().slice(0, MAX_NAME);
     this.save();

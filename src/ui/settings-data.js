@@ -32,6 +32,6 @@ export function dataCard(app, { checkLoudness, onRestored }) {
   } });
   return h("div", { class: "card", id: "data-card" },
     h("h3", { text: "Backup" }),
-    h("p", { class: "muted", text: "Saves your voices, stars and settings to a file you can load on another phone. The other phone asks for the loudness check again." }),
+    h("p", { class: "muted", text: "Saves your voices, toys, stars, quick phrases and settings to a file you can load on another phone. If you have set your child's name, it is in the file too, so think about who you send it to. The other phone asks for the loudness check again." }),
     h("div", { class: "row" }, save, h("button", { class: "pill quiet", type: "button", text: "Load a backup", onclick: () => file.click() }), file));
 }

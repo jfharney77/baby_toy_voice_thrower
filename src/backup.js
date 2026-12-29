@@ -1,10 +1,11 @@
-// Backup files: voices, stars and preferences as JSON. Reading one puts
+// Backup files: voices, stars, toys, quick phrases and preferences as JSON. Reading one puts
 // every value through the same checks as storage, and rejects the whole file
 // if any voice in it is bad. No DOM in here, so it runs in Node tests.
 
 import { cleanSettings, goodSetting } from "./settings.js";
 import { cleanToy, withOldSounds, MAX_TOYS } from "./profiles.js";
 import { validatePreset } from "./audio/voices.js";
+import { cleanPhrases } from "./speech/phrases.js";
 
 const MAX_VOICES = 200;
 // Tied to one device or one pairing, so never saved or restored.
@@ -22,10 +23,11 @@ function keepQuiet(settings, given, current) {
   }
 }
 
-export function makeBackup({ settings, library, toys }) {
+// The speaking voice stays out: it is one of this device's own.
+export function makeBackup({ settings, library, toys, phrases }) {
   const keep = { ...settings };
   for (const k of PRIVATE) delete keep[k];
-  return JSON.stringify({ app: "toy-voice", version: 1, phone: settings.phoneId || undefined, settings: keep, voices: library.custom, stars: library.favourites, toys: { active: toys.activeId, list: toys.toys } }, null, 1);
+  return JSON.stringify({ app: "toy-voice", version: 1, phone: settings.phoneId || undefined, settings: keep, voices: library.custom, stars: library.favourites, toys: { active: toys.activeId, list: toys.toys }, phrases: phrases && { list: phrases.list, name: phrases.name } }, null, 1);
 }
 
 // "toy-voice-backup-2026-01-05.json", by the phone's own calendar.
@@ -35,10 +37,10 @@ export function backupName(date) {
 }
 
 // The question asked before a backup replaces what is here.
-export function restoreQuestion({ voices, toys }, { library, toys: box }) {
+export function restoreQuestion({ voices, toys, phrases }, { library, toys: box }) {
   const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
   const yours = (v, t) => `${count(v, "voice")} of your own${t === null ? "" : ` and ${count(t, "toy")}`}`;
-  return `This backup has ${yours(voices.length, toys ? toys.list.length : null)}. It replaces what is on this phone now: ${yours(library.custom.length, toys ? box.toys.length : null)}, and your settings. Load it?`;
+  return `This backup has ${yours(voices.length, toys ? toys.list.length : null)}. It replaces what is on this phone now: ${yours(library.custom.length, toys ? box.toys.length : null)}${phrases ? ", your quick phrases and the child's name" : ""}, and your settings. Load it?`;
 }
 
 export function readBackup(text, currentSettings) {
@@ -70,8 +72,14 @@ export function readBackup(text, currentSettings) {
     if (!samePhone) toys.list = toys.list.map((t) => ({ ...t, loudnessAt: 0, askIn: 0 }));
     if (new Set(toys.list.map((t) => t.id)).size !== list.length) throw new Error("The toys in that backup are not valid.");
   }
+  // Missing or damaged phrases leave the ones here alone.
+  let phrases = null;
+  if (data.phrases && Array.isArray(data.phrases.list)) {
+    const { list, name } = cleanPhrases(data.phrases);
+    phrases = { list, name };
+  }
   const settings = cleanSettings(data.settings);
   keepQuiet(settings, data.settings, currentSettings);
   for (const k of PRIVATE) settings[k] = currentSettings[k];
-  return { settings, samePhone, toys, sounds, voices, stars: data.stars.filter((s) => typeof s === "string") };
+  return { settings, samePhone, toys, sounds, phrases, voices, stars: data.stars.filter((s) => typeof s === "string") };
 }

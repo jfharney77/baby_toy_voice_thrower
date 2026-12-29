@@ -87,12 +87,13 @@ const app = {
     selectVoice(library.get(toy.voiceId) ? toy.voiceId : "normal");
     askLoudness();
   },
-  restore: ({ settings: next, samePhone, voices, stars, sounds, toys: box }) => {
+  restore: ({ settings: next, samePhone, voices, stars, sounds, toys: box, phrases: lines }) => {
     app.handsFree.forget(); // a toy in the backup can have the id of one here
     if (box) toys.replace(box.list, box.active);
     else if (sounds) for (const t of toys.toys) toys.update(t.id, { sounds }); // a backup from before there were toys
     if (!samePhone) toys.askUnchecked();
     library.replace(voices, stars);
+    if (lines) phrases.replace(lines);
     Object.assign(settings, next);
     if (!library.get(settings.voiceId)) settings.voiceId = "normal";
     app.save();

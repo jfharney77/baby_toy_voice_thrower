@@ -5,6 +5,7 @@ import { cleanSettings } from "../../src/settings.js";
 import { BUILT_IN, VoiceLibrary } from "../../src/audio/voices.js";
 
 import { ToyBox } from "../../src/profiles.js";
+import { Phrases, MAX_PHRASES } from "../../src/speech/phrases.js";
 
 const store = (m = {}) => ({ getItem: (k) => m[k] ?? null, setItem: (k, v) => (m[k] = v) });
 const fairy = BUILT_IN.find((p) => p.id === "fairy");
@@ -108,4 +109,30 @@ test("a loudness setting the backup lacks or garbles never makes this phone loud
   // Values that are there are used as they are.
   const given = { volume: 0.6, maxVolume: 0.9, quietOn: false, quietFrom: "20:00", quietMax: 0.5 };
   assert.deepEqual(read(given, quiet), given);
+});
+
+test("a backup holds the quick phrases and the child's name, but not the speaking voice", () => {
+  const here = cleanSettings({});
+  const phrases = new Phrases(store());
+  phrases.replace({ list: ["Hi {name}", "Night night"], name: "Robin" });
+  phrases.setVoice("voice-of-this-phone");
+  const text = makeBackup({ settings: here, library: new VoiceLibrary(), toys: twoToys(), phrases });
+  assert.ok(!text.includes("voice-of-this-phone"));
+  const back = readBackup(text, here);
+  assert.deepEqual(back.phrases, { list: ["Hi {name}", "Night night"], name: "Robin" });
+  const s = store();
+  const other = new Phrases(s);
+  other.setVoice("another");
+  other.replace(back.phrases);
+  const again = new Phrases(s);
+  assert.deepEqual([again.list, again.name, again.voiceURI], [["Hi {name}", "Night night"], "Robin", "another"]);
+  assert.match(restoreQuestion(back, { library: { custom: [] }, toys: { toys: [1] } }), /your quick phrases and the child's name, and your settings\. Load it\?$/);
+});
+
+test("a backup without phrases, or with damaged ones, leaves the phrases here alone", () => {
+  const read = (more) => readBackup(JSON.stringify({ app: "toy-voice", version: 1, voices: [], stars: [], settings: {}, ...more }), cleanSettings({})).phrases;
+  for (const more of [{}, { phrases: null }, { phrases: "x" }, { phrases: { name: "Robin" } }, { phrases: { list: "x" } }]) assert.equal(read(more), null);
+  assert.deepEqual(read({ phrases: { list: [5, "ok", "ok"], name: 7 } }), { list: ["ok"], name: "" });
+  assert.deepEqual(read({ phrases: { list: [] } }).list, [], "an emptied list stays empty");
+  assert.equal(read({ phrases: { list: Array.from({ length: 99 }, (_, i) => `p${i}`) } }).list.length, MAX_PHRASES);
 });

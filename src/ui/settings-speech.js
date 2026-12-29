@@ -28,6 +28,6 @@ export function speechCard(app) {
     h("p", { class: "muted", text: "The voice the phone uses when you type to talk. Some voices ignore the pitch; preview a few to find one that suits the toy." }),
     h("div", { class: "row nowrap" }, select, preview),
     note,
-    h("label", { class: "stack" }, h("span", { text: "Child's name, for {name} in a phrase. Kept only on this phone." }), name),
+    h("label", { class: "stack" }, h("span", { text: "Child's name, for {name} in a phrase. Kept on this phone, and in any backup you save." }), name),
     h("p", { class: "muted", text: `Typed speech does not pass through the app's sound limiter, so it is held lower: at most ${Math.round(SPEECH_MAX * 100)}% of the phone's speech volume, following the toy volume, the highest volume and quiet hours. Check it with the toy at your own ear.` }));
 }
