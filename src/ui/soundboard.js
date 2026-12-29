@@ -100,8 +100,10 @@ export function openSoundboard(app) {
       choice("Instrument for the next song", Object.entries(INSTRUMENTS).map(([id, i]) => [id, i.name]), s.songInstrument, set("songInstrument"), { id: "song-instrument" }),
     ] : []));
     if (lastTab === "songs" || lastTab === "calm") {
-      const on = board.sleep ? board.sleep.minutes : 0;
-      extras.append(choice("Stop after", [[0, "Never"], [15, "15 min"], [30, "30 min"], [60, "1 hour"]], on, (v) => board.setSleep(v), { id: "sleep-choice" }), sleepNote);
+      extras.append(choice("Stop after", [[0, "Never"], [15, "15 min"], [30, "30 min"], [60, "1 hour"]], s.sleepMinutes, (v) => {
+        set("sleepMinutes")(v);
+        board.setSleep(board.current.length ? v : 0); // otherwise it starts with the next sound
+      }, { id: "sleep-choice" }), sleepNote);
     }
     if (lastTab === "calm") extras.append(h("p", { class: "muted", id: "calm-note", text: apple()
       ? "With the screen on, calm sounds play until you stop them. When it locks, or you open another app, an iPhone or iPad may stop them, and this app cannot prevent that. To be sure, leave the screen on. The microphone always turns off."
@@ -125,7 +127,8 @@ export function openSoundboard(app) {
   };
   function onChange() {
     stop.hidden = !board.anyPlaying;
-    sleepNote.textContent = board.sleep ? `Fades out and stops in ${timeLeft(board.sleepLeftMs)}. Keep this page open.` : "";
+    sleepNote.textContent = board.sleep ? `Fades out and stops in ${timeLeft(board.sleepLeftMs)}. Keep this page open.`
+      : s.sleepMinutes ? `Songs and calm sounds stop ${s.sleepMinutes === 60 ? "1 hour" : `${s.sleepMinutes} min`} after they start, every time.` : "";
     for (const t of grid.querySelectorAll(".tile")) {
       const on = board.isPlaying(t.dataset.sound);
       t.classList.toggle("playing", on);

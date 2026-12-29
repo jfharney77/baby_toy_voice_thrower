@@ -39,6 +39,7 @@ const SCHEMA = {
   recents: [[], ids(8)],
   voiceSort: ["suggested", oneOf("suggested", "name", "pitch")],
   soundLevel: [1, num(0, 1)],
+  sleepMinutes: [0, oneOf(0, 15, 30, 60)],
   songRepeat: [false, bool],
   songSpeed: ["normal", oneOf("slow", "normal", "fast")],
   songInstrument: ["box", oneOf("box", "flute", "marimba")],

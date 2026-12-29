@@ -107,7 +107,7 @@ const app = {
   applySounds: () => {
     if (!app.soundboard) return;
     app.soundboard.setLevel(settings.soundLevel);
-    app.soundboard.options = { repeat: settings.songRepeat, speed: { slow: 0.75, normal: 1, fast: 1.3 }[settings.songSpeed], instrument: settings.songInstrument };
+    app.soundboard.options = { repeat: settings.songRepeat, speed: { slow: 0.75, normal: 1, fast: 1.3 }[settings.songSpeed], instrument: settings.songInstrument, sleep: settings.sleepMinutes };
   },
   // With the microphone on, an iPhone plays through its own speaker instead of
   // the Bluetooth toy, so let go of it before a sound. Talk turns it back on.

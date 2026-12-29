@@ -106,6 +106,9 @@ test("a loudness setting the backup lacks or garbles never makes this phone loud
   for (const missing of [undefined, null, {}, { volume: "1", maxVolume: 7, quietOn: "no", quietFrom: "late", quietMax: null }]) assert.deepEqual(read(missing, quiet), quiet);
   // Louder than the defaults here: the defaults win.
   assert.deepEqual(read({}, { volume: 0.9, quietMax: 0.8 }), { volume: 0.35, maxVolume: 1, quietOn: false, quietFrom: "19:30", quietMax: 0.4 });
+  // The sleep timer: a backup without one does not turn this phone's off.
+  const timer = (settings) => readBackup(JSON.stringify({ app: "toy-voice", version: 1, voices: [], stars: [], settings }), cleanSettings({ sleepMinutes: 30 })).settings.sleepMinutes;
+  assert.deepEqual([timer({}), timer({ sleepMinutes: 7 }), timer({ sleepMinutes: 0 }), timer({ sleepMinutes: 60 })], [30, 30, 0, 60]);
   // Values that are there are used as they are.
   const given = { volume: 0.6, maxVolume: 0.9, quietOn: false, quietFrom: "20:00", quietMax: 0.5 };
   assert.deepEqual(read(given, quiet), given);

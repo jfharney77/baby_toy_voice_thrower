@@ -61,7 +61,7 @@ export class Soundboard extends EventTarget {
     this.fade.connect(this.level).connect(dest);
     this.calm = null; // { sound, source, gain }
     this.sleep = null; // { minutes, ends, fading, timer }
-    this.options = { repeat: false, speed: 1, instrument: "box" };
+    this.options = { repeat: false, speed: 1, instrument: "box", sleep: 0 };
     this.playAll = false;
     this.talking = false;
     this.song = null; // { tune, timer }: also set during the pause before a repeat
@@ -119,6 +119,7 @@ export class Soundboard extends EventTarget {
   // Endless sounds: one at a time, fading in over a second.
   toggleCalm(sound) {
     const same = this.calm && this.calm.sound.id === sound.id;
+    if (!same) this._startSleep();
     this.stopCalm();
     if (!same) {
       const { ctx } = this;
@@ -159,6 +160,12 @@ export class Soundboard extends EventTarget {
     this.fade.gain.setTargetAtTime(1, t, 0.05);
     if (minutes > 0) this.sleep = { minutes, ends: Date.now() + minutes * 60000, fading: false, timer: setInterval(() => this._sleepTick(), 500) };
     this._changed();
+  }
+
+  // The remembered timer starts with the first song or calm sound, in full.
+  // Going from one to another lets it run on.
+  _startSleep() {
+    if (!this.current.length && this.options.sleep) this.setSleep(this.options.sleep);
   }
 
   get sleepLeftMs() {
@@ -212,6 +219,7 @@ export class Soundboard extends EventTarget {
   toggleMelody(tune) {
     this.playAll = false;
     const same = this.song && this.song.tune.id === tune.id;
+    if (!same) this._startSleep();
     this.stopSong();
     if (!same) this._playSong(tune);
     this._changed();
@@ -233,6 +241,7 @@ export class Soundboard extends EventTarget {
 
   // Runs through the songs in order.
   startAll() {
+    this._startSleep();
     this.stopSong();
     this.playAll = true;
     this._playSong(MELODIES[0]);

@@ -18,6 +18,7 @@ export const newPhoneId = () => [...crypto.getRandomValues(new Uint8Array(12))].
 // A loudness setting that the backup lacks, or that makes no sense in it, stays
 // as it is on this phone, or goes to the app's default if that is quieter.
 function keepQuiet(settings, given, current) {
+  if (!goodSetting("sleepMinutes", given ? given.sleepMinutes : undefined)) settings.sleepMinutes = current.sleepMinutes; // 0 is "never"
   for (const k of LOUDNESS) {
     if (!goodSetting(k, given ? given[k] : undefined)) settings[k] = typeof current[k] === "number" ? Math.min(current[k], settings[k]) : current[k];
   }
