@@ -71,7 +71,7 @@ export function openSoundboard(app) {
       },
     });
     return h("div", { class: "tile-cell" }, h("button", {
-      class: "tile", type: "button", dataset: { sound: sound.id, group: sound.group }, "aria-label": sound.name, onclick: () => board.tap(sound.id),
+      class: "tile", type: "button", dataset: { sound: sound.id, group: sound.group }, "aria-label": sound.name, onclick: () => app.playSound(sound.id),
     }, h("span", { class: "emoji", text: sound.emoji, "aria-hidden": "true" }), h("span", { class: "name", text: sound.name }), h("span", { class: "bar", "aria-hidden": "true" })), star);
   };
 
@@ -91,7 +91,10 @@ export function openSoundboard(app) {
       h("div", { class: "art", "aria-hidden": "true", text: "⭐" }),
       h("p", { text: "No starred sounds yet. Tap the star on any sound to keep it here." }))]));
     extras.replaceChildren(...(lastTab === "songs" ? [
-      h("div", { class: "row" }, h("button", { class: "pill", type: "button", id: "play-all", text: "▶ Play all songs", onclick: () => board.startAll() })),
+      h("div", { class: "row" }, h("button", { class: "pill", type: "button", id: "play-all", text: "▶ Play all songs", onclick: () => {
+        app.freeSpeaker();
+        board.startAll();
+      } })),
       switchRow("Repeat", s.songRepeat, set("songRepeat"), { id: "song-repeat" }),
       choice("Speed of the next song", [["slow", "Slow"], ["normal", "Normal"], ["fast", "Fast"]], s.songSpeed, set("songSpeed"), { id: "song-speed" }),
       choice("Instrument for the next song", Object.entries(INSTRUMENTS).map(([id, i]) => [id, i.name]), s.songInstrument, set("songInstrument"), { id: "song-instrument" }),

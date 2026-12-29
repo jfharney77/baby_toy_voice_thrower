@@ -43,6 +43,7 @@ Size is a rough guess at implementation effort, including tests and iteration. L
 | 11 | [Hands-free setup for each toy](11-hands-free-setup-for-each-toy.md) | Small | 04, 10 |
 | 12 | [Calm sounds with the screen off](12-calm-sounds-with-the-screen-off.md) | Small | 03, 06, 07 |
 | 13 | [Quick phrases in the backup](13-phrases-in-the-backup.md) | Small | 09 |
+| 14 | [Microphone off for sounds on an iPhone](14-iphone-microphone-off-for-sounds.md) | Small | 03, 08, 09 |
 
 ## Status
 

@@ -22,7 +22,7 @@ import { openVoiceFromAddress } from "./ui/share.js";
 import { toast } from "./ui/toast.js";
 import { ToyBox } from "./profiles.js";
 import { renderToys } from "./ui/toys.js";
-import { Awake, registerWorker } from "./pwa.js";
+import { apple, Awake, registerWorker } from "./pwa.js";
 import { setAudioSession, showPlaying } from "./audio/session.js";
 import { MicWatch } from "./audio/mic-watch.js";
 import { ChildLock } from "./ui/child-lock.js";
@@ -109,9 +109,15 @@ const app = {
     app.soundboard.setLevel(settings.soundLevel);
     app.soundboard.options = { repeat: settings.songRepeat, speed: { slow: 0.75, normal: 1, fast: 1.3 }[settings.songSpeed], instrument: settings.songInstrument };
   },
+  // With the microphone on, an iPhone plays through its own speaker instead of
+  // the Bluetooth toy, so let go of it before a sound. Talk turns it back on.
+  freeSpeaker: () => {
+    if (apple() && !app.remote.on && !app.handsFree.enabled && !engine.talking) engine.stopMic();
+  },
   playSound: async (id) => {
     try {
       await ensureEngine();
+      app.freeSpeaker();
       app.soundboard.tap(id);
     } catch (err) {
       banner(err.message);
@@ -144,6 +150,7 @@ const app = {
     if (!line.trim()) return "Type something for the toy to say.";
     const volume = speechVolume(settings.volume, app.volumeCap());
     if (!volume) return "The toy volume is at zero. Turn it up to hear the toy.";
+    app.freeSpeaker();
     if (app.soundboard) app.soundboard.duck();
     app.sayVolume = volume;
     app.lastUse = Date.now();
