@@ -80,13 +80,14 @@ const app = {
   selectToy: (id) => {
     const toy = toys.select(id);
     if (!toy) return;
+    checkHandsFreeToy();
     settings.volume = toy.volume;
     app.applyVolume({ ramp: 0.4 });
     selectVoice(library.get(toy.voiceId) ? toy.voiceId : "normal");
     askLoudness();
   },
   restore: ({ settings: next, samePhone, voices, stars, sounds, toys: box }) => {
-    app.handsFree.disable();
+    app.handsFree.forget(); // a toy in the backup can have the id of one here
     if (box) toys.replace(box.list, box.active);
     else if (sounds) for (const t of toys.toys) toys.update(t.id, { sounds }); // a backup from before there were toys
     if (!samePhone) toys.askUnchecked();
@@ -157,7 +158,14 @@ app.handsFree = new HandsFreeController(engine, () => ({
   micId: engine.mic ? engine.mic.facts.micId : null,
   micGain: settings.micGain,
   presetBuiltIn: !!app.preset().builtIn,
+  toyId: toys.activeId,
 }));
+
+function checkHandsFreeToy() {
+  if (app.handsFree.checkToy()) {
+    banner(`Hands-free was switched off because the toy changed. Set it up again with ${toys.active.name}.`, { label: "Set up", run: () => openHandsFreeSetup(app) });
+  }
+}
 
 // --- Banner ------------------------------------------------------------------
 
@@ -597,6 +605,7 @@ const tabs = linkTabs({
     refresh();
   },
   onChange: () => {
+    checkHandsFreeToy();
     engine.setPreset(app.preset());
     engine.setMicGain(settings.micGain);
     app.applyVolume();

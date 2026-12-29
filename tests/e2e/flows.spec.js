@@ -173,7 +173,7 @@ const fakeCalibration = (page, extra = {}) =>
     const vt = window.__vt;
     vt.handsFree.cal = {
       ok: true, threshold: 0.01, returnGain: 0, delaySec: 0.2, marginDb: 30,
-      volume: vt.settings.volume, micId: vt.engine.mic.facts.micId, presetWasCustom: false, ...extra,
+      volume: vt.settings.volume, micId: vt.engine.mic.facts.micId, presetWasCustom: false, toyId: vt.toys.activeId, ...extra,
     };
   }, extra);
 
@@ -236,6 +236,28 @@ test("raising the volume switches hands-free off until it is set up again", asyn
   await page.locator("#volume").fill("0.8"); // higher than calibrated
   await expect(page.locator("#handsfree")).toHaveAttribute("aria-checked", "false");
   await expect(page.locator("#banner-text")).toContainText("volume went up");
+});
+
+test("switching toys switches hands-free off and asks for a new setup, even back on the first toy", async ({ page }) => {
+  await open(page);
+  await micOn(page);
+  await page.evaluate(() => {
+    const vt = window.__vt;
+    vt.toys.add({ name: "Bunny", emoji: "🐰", voiceId: "mouse", volume: 0.2 }); // quieter, so the volume is no reason
+    vt.refresh();
+  });
+  await fakeCalibration(page);
+  await page.locator("#handsfree").click();
+  await expect(page.locator("#handsfree")).toHaveAttribute("aria-checked", "true");
+  await page.locator('[data-toy="toy-1"]').click(); // the toy already in use
+  await expect(page.locator("#handsfree")).toHaveAttribute("aria-checked", "true");
+  await page.locator('[data-toy="toy-2"]').click();
+  await expect(page.locator("#handsfree")).toHaveAttribute("aria-checked", "false");
+  await expect(page.locator("#banner-text")).toContainText("Set it up again with Bunny");
+  await page.locator('[data-toy="toy-1"]').click();
+  await page.locator("#handsfree").click();
+  await expect(page.locator("#hf-sheet")).toBeVisible();
+  await expect(page.locator("#handsfree")).toHaveAttribute("aria-checked", "false");
 });
 
 test("leaving the app releases the microphone and stops talking", async ({ page }) => {

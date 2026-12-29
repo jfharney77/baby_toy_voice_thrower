@@ -40,6 +40,7 @@ Size is a rough guess at implementation effort, including tests and iteration. L
 | 08 | [Setup check and mic picker](08-setup-check-and-mic-picker.md) | Small | baseline |
 | 09 | [Type-to-talk](09-type-to-talk.md) | Small | baseline |
 | 10 | [Toy profiles and talk-button ergonomics](10-toy-profiles-and-talk-ergonomics.md) | Small | baseline |
+| 11 | [Hands-free setup for each toy](11-hands-free-setup-for-each-toy.md) | Small | 04, 10 |
 
 ## Status
 

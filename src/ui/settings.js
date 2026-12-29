@@ -363,7 +363,7 @@ export function openHandsFreeSetup(app) {
 
   const sheet = openSheet("Hands-free", [
     h("p", { text: "The microphone opens when you speak and closes when you stop. Put the toy where it will be used and hold the phone as you will hold it, then start." }),
-    h("p", { class: "muted", text: "If your child cries or shouts near the phone, the toy may repeat it. Tap the big button to mute. Raising the volume or changing microphone means doing this setup again." }),
+    h("p", { class: "muted", text: "If your child cries or shouts near the phone, the toy may repeat it. Tap the big button to mute. Switching to another toy, raising the volume or changing microphone means doing this setup again." }),
     meter, status, h("div", { class: "row" }, start, done),
   ], {
     id: "hf-sheet",
