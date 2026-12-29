@@ -13,7 +13,7 @@ npm run sw           # rewrite the file list and version in sw.js
 npm run test:e2e     # browser tests in installed Chrome with a fake microphone
 ```
 
-After changing any served file, run `npm run sw`; otherwise installed copies never see the change, and a test fails. Run both test suites before pushing. Pushing to `main` publishes to GitHub Pages within a minute or so.
+After changing any served file, run `npm run sw`; otherwise installed copies never see the change, and a test fails. Run both test suites before pushing. Pushing to `main` publishes to GitHub Pages. While the repository's Pages source is a branch, GitHub does that at once, tested or not; with the source set to "GitHub Actions", `.github/workflows/test.yml` does it after both suites pass (spec 16).
 
 ## Rules of the codebase
 

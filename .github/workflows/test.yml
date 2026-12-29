@@ -1,4 +1,5 @@
-# Runs both test suites on every push and pull request.
+# Runs both test suites on every push and pull request, and publishes main to
+# GitHub Pages once they pass.
 name: Tests
 
 on:
@@ -39,3 +40,43 @@ jobs:
           name: test-results
           path: test-results/
           retention-days: 7
+
+  # Needs Settings > Pages > Source set to "GitHub Actions". With any other
+  # source, or no site, this job leaves a note and publishes nothing.
+  publish:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Look up the Pages source
+        id: pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          source=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type 2>/dev/null || true)
+          if [ "$source" = workflow ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Not published from here. Set Settings > Pages > Source to GitHub Actions."
+          fi
+      - uses: actions/checkout@v4
+        if: steps.pages.outputs.ready
+      # Only what the app serves. A test checks this list against sw.js.
+      - name: Collect the site
+        if: steps.pages.outputs.ready
+        run: |
+          mkdir _site
+          cp -r index.html styles.css manifest.webmanifest sw.js icons src _site/
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.pages.outputs.ready
+      - uses: actions/deploy-pages@v4
+        id: deploy
+        if: steps.pages.outputs.ready

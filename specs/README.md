@@ -45,6 +45,7 @@ Size is a rough guess at implementation effort, including tests and iteration. L
 | 13 | [Quick phrases in the backup](13-phrases-in-the-backup.md) | Small | 09 |
 | 14 | [Microphone off for sounds on an iPhone](14-iphone-microphone-off-for-sounds.md) | Small | 03, 08, 09 |
 | 15 | [Child lock after a reload](15-child-lock-after-a-reload.md) | Small | 10 |
+| 16 | [Publish only after the tests pass](16-publish-after-tests.md) | Small | 05 |
 
 ## Status
 
