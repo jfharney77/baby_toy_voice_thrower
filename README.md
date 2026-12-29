@@ -39,11 +39,11 @@ The sound travels directly between the two devices over WebRTC, encrypted. The d
 ## Test it
 
 ```
-npm test             # 140 DSP, logic and pairing-service tests in Node, about 10 s
+npm test             # 146 DSP, logic and pairing-service tests in Node, about 10 s
 npm run bench        # time per audio block for every voice
 npm run calibrate    # level trim each built-in voice needs to match Normal
 npm run sw           # update sw.js after changing any served file
-npm run test:e2e     # 130 browser tests in headless Chrome with a fake microphone
+npm run test:e2e     # 141 browser tests in headless Chrome with a fake microphone
 ```
 
 The browser tests use the Chrome already installed on the machine (`channel: "chrome"` in `playwright.config.js`). GitHub Actions runs both suites on every push and pull request (`.github/workflows/test.yml`), using the Chrome that comes with GitHub's Ubuntu runners. On `main` it then publishes the site to GitHub Pages, once Settings → Pages → Source is set to GitHub Actions.

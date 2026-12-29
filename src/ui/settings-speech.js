@@ -17,6 +17,13 @@ export function speechCard(app) {
     "aria-label": "Child's name", placeholder: "Child's name", value: phrases.name,
   });
   name.addEventListener("change", () => phrases.setName(name.value));
+  // From another tab, or from a backup.
+  const follow = () => {
+    if (!name.isConnected) return phrases.removeEventListener("change", follow);
+    if (document.activeElement !== name) name.value = phrases.name;
+    select.value = speech.voice(phrases.voiceURI).voiceURI;
+  };
+  phrases.addEventListener("change", follow);
   const note = h("p", { class: "notice", role: "status", hidden: true });
   const preview = h("button", { class: "pill", type: "button", id: "speech-preview", text: "Preview", onclick: () => {
     const problem = app.say(`Hello${phrases.name ? ", {name}" : ""}! This is how loud I talk when you type.`);

@@ -149,3 +149,30 @@ test("quick phrases can be added, changed and deleted, and are kept", () => {
   assert.deepEqual(cleanPhrases({ list: [1, "ok", "ok", ""], name: 5 }), { list: ["ok"], name: "", voiceURI: "" });
   assert.deepEqual(cleanPhrases({ list: [] }).list, []);
 });
+
+test("two tabs: a change starts from what is stored, even in a tab that heard nothing", () => {
+  const storage = memory();
+  const a = new Phrases(storage), b = new Phrases(storage);
+  a.add("From A");
+  a.setName("Robin");
+  b.add("From B");
+  assert.deepEqual([b.list.slice(-2), b.name], [["From A", "From B"], "Robin"]);
+  // A still shows its old list. Changing its first phrase changes that one, wherever it is now.
+  b.remove(0);
+  assert.equal(a.edit(1, "Love you"), true);
+  assert.deepEqual([a.list[0], a.list.includes("From B")], ["Love you", true]);
+  assert.equal(b.remove(0), false, "gone: it was changed in A");
+  assert.equal(b.list[0], "Love you");
+  a.setVoice("v");
+  assert.deepEqual([new Phrases(storage).voiceURI, new Phrases(storage).name], ["v", "Robin"]);
+});
+
+test("phrases that cannot be saved are kept for the visit", () => {
+  const storage = memory();
+  const p = new Phrases(storage);
+  p.add("Saved");
+  storage.setItem = () => { throw new Error("full"); };
+  p.add("One");
+  p.add("Two");
+  assert.deepEqual(p.list.slice(-3), ["Saved", "One", "Two"]);
+});

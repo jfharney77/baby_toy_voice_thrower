@@ -636,7 +636,7 @@ if (validCode(bootSpeaker) && remoteAvailable()) openSpeaker(bootSpeaker);
 // --- Other tabs, lost speakers, old browsers and surprises ---
 
 const tabs = linkTabs({
-  settings, library, toys,
+  settings, library, toys, phrases,
   onMicElsewhere: () => {
     if (!engine.micOn || engine.loopDelayMs) return;
     app.handsFree.disable();

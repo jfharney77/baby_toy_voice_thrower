@@ -109,11 +109,7 @@ export function openSettings(app) {
     ...group("About",
       aboutCard(app),
       installCard(),
-      dataCard(app, { checkLoudness: () => openLoudness(app), onRestored: () => {
-        drawNotes();
-        const name = sheet.body.querySelector("#child-name");
-        if (name) name.value = app.phrases.name;
-      } }),
+      dataCard(app, { checkLoudness: () => openLoudness(app), onRestored: drawNotes }),
       h("div", { class: "card" },
         h("h3", { text: "Privacy" }),
         h("p", { class: "muted", text: "Your voice goes from the microphone to the speaker and nowhere else. Nothing is recorded or saved. Nothing is sent over the internet unless you turn on the remote speaker, which sends the changed voice directly to your other device." })),

@@ -4,11 +4,12 @@
 import { SETTINGS_KEY, loadSettings } from "./settings.js";
 import { STORAGE_KEY } from "./audio/voices.js";
 import { TOYS_KEY } from "./profiles.js";
+import { PHRASES_KEY } from "./speech/phrases.js";
 
 // These belong to one tab's connection, not to the app as a whole.
 const OWN = ["remoteOn", "remoteCode", "speakerCode", "micId", "micWanted"];
 
-export function linkTabs({ onMicElsewhere, onChange, settings, library, toys }) {
+export function linkTabs({ onMicElsewhere, onChange, settings, library, toys, phrases }) {
   window.addEventListener("storage", (e) => {
     if (e.key === SETTINGS_KEY) {
       const next = loadSettings();
@@ -16,7 +17,10 @@ export function linkTabs({ onMicElsewhere, onChange, settings, library, toys }) 
       Object.assign(settings, next);
     } else if (e.key === STORAGE_KEY) library.load();
     else if (e.key === TOYS_KEY) toys.load();
-    else return;
+    else {
+      if (e.key === PHRASES_KEY) phrases.load();
+      return;
+    }
     onChange();
   });
   if (typeof BroadcastChannel !== "function") return { micOn() {} };
