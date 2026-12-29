@@ -30,6 +30,34 @@ test("the child lock leaves only Talk, and needs a two-second hold to open", asy
   expect(errors).toEqual([]);
 });
 
+test("the child lock is still on after a reload, and stays off once opened", async ({ page }) => {
+  const errors = await open(page);
+  await page.locator("#lock-btn").click();
+  await page.reload();
+  await page.waitForFunction(() => !!window.__vt);
+  const lock = page.locator("#lock-btn");
+  await expect(lock).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".toast")).toContainText("still on");
+  expect(await page.evaluate(() => [...document.querySelectorAll("[inert]")].length)).toBeGreaterThan(5);
+  await micOn(page); // Talk works
+  await holdTalk(page);
+  await releaseTalk(page);
+  // A voice link waits for the padlock.
+  const link = await page.evaluate(async () => (await import("/src/ui/share.js")).voiceLink({ ...window.__vt.library.get("fairy"), id: "x", name: "Pip" }));
+  await page.evaluate((hash) => (location.hash = hash), new URL(link).hash);
+  await page.waitForTimeout(200);
+  await expect(page.locator("dialog")).toHaveCount(0);
+  await lock.dispatchEvent("pointerdown");
+  await expect(lock).toHaveAttribute("aria-pressed", "false", { timeout: 4000 });
+  await lock.dispatchEvent("pointerup");
+  await expect(page.locator("#shared-voice-sheet")).toContainText("Pip");
+  await page.reload();
+  await page.waitForFunction(() => !!window.__vt);
+  await expect(lock).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator("[inert]")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 test("quiet hours cap the volume while they last", async ({ page }) => {
   await open(page);
   await micOn(page);

@@ -386,7 +386,7 @@ const hold = bindHold(els.talk, {
       app.save();
       const wasFirstRun = !settings.setupDone;
       const ok = await ensureMic();
-      if (ok && wasFirstRun && !TEST) openSetupCheck(app);
+      if (ok && wasFirstRun && !TEST && !lock.on) openSetupCheck(app);
       return;
     }
     if (app.soundboard) app.soundboard.duck();
@@ -524,8 +524,11 @@ typeBtn.addEventListener("click", () => openTypeToTalk(app));
 const showType = () => (typeBtn.hidden = !speech.available);
 speech.addEventListener("voices", showType);
 showType();
-const lock = new ChildLock($("#lock-btn"), [$(".top"), $("#type-btn"), els.dim, els.mic, els.toys, els.banner, $(".voices"), els.quick, $(".controls")]);
+const lock = new ChildLock($("#lock-btn"), [$(".top"), $("#type-btn"), els.dim, els.mic, els.toys, els.banner, $(".voices"), els.quick, $(".controls")], { onUnlock: () => openLink() });
 app.lock = lock;
+if (lock.restore() && !settings.speakerCode && !params.has("speaker")) toast("The child lock is still on. Hold the padlock for two seconds to unlock.", { ms: 5000 });
+// A voice link would open over the lock, so it waits.
+const openLink = () => lock.on || openVoiceFromAddress(app);
 bindKeys({
   active: () => !$("#app").hidden && !lock.on,
   press: () => hold.press(),
@@ -679,9 +682,9 @@ function surprise(e) {
 window.addEventListener("error", surprise);
 window.addEventListener("unhandledrejection", surprise);
 
-if (!settings.welcomed && !settings.setupDone && !$("#app").hidden && !location.hash) openWelcome(app);
+if (!settings.welcomed && !settings.setupDone && !$("#app").hidden && !location.hash && !lock.on) openWelcome(app);
 
 if (TEST) window.__vt = app;
 registerWorker(app);
-openVoiceFromAddress(app);
-window.addEventListener("hashchange", () => openVoiceFromAddress(app));
+openLink();
+window.addEventListener("hashchange", openLink);

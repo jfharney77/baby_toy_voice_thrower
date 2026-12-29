@@ -18,6 +18,7 @@ import { TOYS_KEY } from "../profiles.js";
 import { openRemote } from "./remote.js";
 import { speechCard } from "./settings-speech.js";
 import { PHRASES_KEY } from "../speech/phrases.js";
+import { LOCK_KEY } from "./child-lock.js";
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -121,7 +122,7 @@ export function openSettings(app) {
         h("p", { class: "muted", text: "Removes your saved voices, toys and settings from this phone." }),
         h("div", { class: "row" }, h("button", { class: "pill quiet", type: "button", text: "Reset app", onclick: async () => {
           if (!confirm("Remove your saved voices, toys and settings from this phone?")) return;
-          for (const key of ["vt.settings.v1", "vt.presets.v1", TOYS_KEY, PHRASES_KEY]) localStorage.removeItem(key);
+          for (const key of ["vt.settings.v1", "vt.presets.v1", TOYS_KEY, PHRASES_KEY, LOCK_KEY]) localStorage.removeItem(key);
           await removeWorker().catch(() => {});
           location.reload();
         } })))),
