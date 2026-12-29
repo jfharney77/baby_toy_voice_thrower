@@ -165,6 +165,29 @@ export class Soundboard extends EventTarget {
     return this.sleep ? Math.max(0, this.sleep.ends - Date.now()) : 0;
   }
 
+  // While the page is hidden its timers may stop, so the fade goes on the audio
+  // clock: whatever still plays goes quiet on time.
+  sleepOnClock() {
+    if (!this.sleep) return;
+    const t = this.ctx.currentTime, end = t + this.sleepLeftMs / 1000, g = this.fade.gain, now = g.value;
+    g.cancelScheduledValues(t);
+    g.setValueAtTime(now, t);
+    g.setValueAtTime(now, Math.max(t, end - SLEEP_FADE));
+    g.linearRampToValueAtTime(0, end);
+    this.sleep.fading = true;
+  }
+
+  // Back on screen. A timer that ran out meanwhile stops the sound at once.
+  sleepOffClock() {
+    if (!this.sleep) return;
+    this.sleep.fading = false;
+    if (this.sleepLeftMs > SLEEP_FADE * 1000) {
+      const t = this.ctx.currentTime;
+      this.fade.gain.cancelScheduledValues(t);
+      this.fade.gain.setTargetAtTime(1, t, 0.05);
+    } else this._sleepTick();
+  }
+
   _sleepTick() {
     const left = this.sleepLeftMs / 1000;
     const t = this.ctx.currentTime;

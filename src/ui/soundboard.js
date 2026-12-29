@@ -5,6 +5,7 @@ import { h, openSheet } from "./dom.js";
 import { rove } from "./rove.js";
 import { slider, switchRow, choice } from "./controls.js";
 import { GROUPS, findSound } from "../audio/soundboard.js";
+import { apple } from "../pwa.js";
 import { INSTRUMENTS } from "../audio/synth/sequencer.js";
 
 export function timeLeft(ms) {
@@ -99,6 +100,9 @@ export function openSoundboard(app) {
       const on = board.sleep ? board.sleep.minutes : 0;
       extras.append(choice("Stop after", [[0, "Never"], [15, "15 min"], [30, "30 min"], [60, "1 hour"]], on, (v) => board.setSleep(v), { id: "sleep-choice" }), sleepNote);
     }
+    if (lastTab === "calm") extras.append(h("p", { class: "muted", id: "calm-note", text: apple()
+      ? "With the screen on, calm sounds play until you stop them. When it locks, or you open another app, an iPhone or iPad may stop them, and this app cannot prevent that. To be sure, leave the screen on. The microphone always turns off."
+      : "Calm sounds carry on with the screen off or in another app until you stop them. The microphone always turns off." }));
     onChange();
   }
 

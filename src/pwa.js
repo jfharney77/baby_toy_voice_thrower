@@ -8,7 +8,7 @@ window.addEventListener("beforeinstallprompt", (e) => {
 window.addEventListener("appinstalled", () => (prompt = null));
 
 const installed = () => navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
-const apple = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+export const apple = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 
 // "prompt": the browser can install it now. "apple": explain how. null: nothing to offer.
 export function installState() {

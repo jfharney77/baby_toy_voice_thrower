@@ -23,6 +23,7 @@ import { toast } from "./ui/toast.js";
 import { ToyBox } from "./profiles.js";
 import { renderToys } from "./ui/toys.js";
 import { Awake, registerWorker } from "./pwa.js";
+import { setAudioSession, showPlaying } from "./audio/session.js";
 import { MicWatch } from "./audio/mic-watch.js";
 import { ChildLock } from "./ui/child-lock.js";
 import { volumeCap, inQuietHours, quietStartsIn } from "./quiet-hours.js";
@@ -211,6 +212,7 @@ async function ensureEngine() {
       renderQuickSounds(app, els.quick);
       renderNowPlaying(app, els.now);
       awake.update();
+      carryCalm();
     });
     if (settings.remoteOn && remoteAvailable() && !app.remote.on) app.remote.start();
   }
@@ -275,7 +277,10 @@ engine.addEventListener("trip", () => {
   banner(TRIP_TEXT, { label: "Set up again", run: () => openHandsFreeSetup(app) });
   refresh();
 });
-engine.addEventListener("state", refresh);
+engine.addEventListener("state", () => {
+  refresh();
+  carryCalm();
+});
 
 // Shows the message asking for the loudness check if the toy in use needs it,
 // and takes it down if not. Other messages may cover it, so it comes back after
@@ -526,6 +531,19 @@ bindKeys({
 
 // --- Sleeping and waking -----------------------------------------------------
 
+// Gets a calm sound ready to carry on with the screen off, and stops the audio
+// clock when it ends there.
+function carryCalm() {
+  const board = app.soundboard;
+  if (!board) return;
+  const { calm } = board;
+  setAudioSession(calm && !engine.micOn ? "playback" : "auto");
+  showPlaying(calm ? calm.sound.name : null, () => board.stopAll());
+  if (!calm) engine.output.disarm();
+  else if (!document.hidden && !app.remote.on) engine.output.arm();
+  if (!calm && document.hidden && engine.running) setTimeout(() => document.hidden && !board.calm && engine.sleep(), 400);
+}
+
 let micBeforeSleep = false;
 document.addEventListener("visibilitychange", async () => {
   if (!engine.ready) return;
@@ -533,9 +551,20 @@ document.addEventListener("visibilitychange", async () => {
     speech.cancel();
     hold.release();
     app.handsFree.disable();
-    if (app.soundboard) app.soundboard.duck();
-    micBeforeSleep = (await engine.sleep()) || micBeforeSleep;
+    const board = app.soundboard;
+    if (board) board.duck();
+    const keepPlaying = !!board && !!board.calm;
+    if (keepPlaying) {
+      board.sleepOnClock();
+      const now = app.now(), quietIn = quietStartsIn(settings, now);
+      if (quietIn !== null) engine.output.lowerAt(settings.quietMax, quietIn * 60 - now.getSeconds());
+      engine.output.setBackground(true);
+    }
+    micBeforeSleep = (await engine.sleep({ keepPlaying })) || micBeforeSleep;
   } else {
+    if (app.soundboard) app.soundboard.sleepOffClock();
+    engine.output.setBackground(false);
+    app.applyVolume();
     try {
       await engine.start();
       if (micBeforeSleep && settings.micWanted) await ensureMic();

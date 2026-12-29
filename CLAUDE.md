@@ -19,7 +19,7 @@ After changing any served file, run `npm run sw`; otherwise installed copies nev
 
 - No build step and no runtime dependencies: plain ES modules. `@playwright/test` is the only dev dependency.
 - DSP classes in `src/audio/dsp/` import nothing from Web Audio, so they run in Node tests. Worklets in `src/audio/worklets/` are thin wrappers around them.
-- Everything audible joins `output.bus` and passes the master volume and the limiter. `src/audio/output.js` makes the only connection to the speaker and the only feed to a remote speaker, both after the limiter. Keep it that way: the limiter is the hearing-safety guarantee. The one exception is type-to-talk, whose speech the browser plays outside Web Audio (see Open work).
+- Everything audible joins `output.bus` and passes the master volume and the limiter. `src/audio/output.js` makes the only connections to the speaker (directly, or through a media element while a calm sound plays in the background) and the only feed to a remote speaker, all after the limiter. Keep it that way: the limiter is the hearing-safety guarantee. The one exception is type-to-talk, whose speech the browser plays outside Web Audio (see Open work).
 - Nothing is recorded. Audio leaves the device only through the remote speaker, and never through the server.
 - UI text goes in as text, never as HTML (`h()` in `src/ui/dom.js`).
 - Every volume change goes through `app.applyVolume()`, which applies the highest volume and quiet hours. `Output.setVolume` enforces the cap.

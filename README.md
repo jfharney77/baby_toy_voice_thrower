@@ -16,7 +16,7 @@ npm start            # http://localhost:8080
 
 - Hold-to-talk with 25 voices, slide up to lock, and a limiter that caps output at a fixed level whatever the input.
 - A voice designer: a pitch and size pad, robot buzz, wobble, crunch, whisper, tone, echo, with undo and a Listen button that needs no microphone. Custom voices are saved on the phone and shared by link or code.
-- A soundboard of 36 synthesised sounds, 10 songs and 5 endless calm sounds with a sleep timer. No audio files. It works with the microphone off.
+- A soundboard of 36 synthesised sounds, 10 songs and 5 endless calm sounds with a sleep timer. No audio files. It works with the microphone off. Calm sounds carry on with the screen off where the phone allows it; iPhones often stop them.
 - Toys: each remembers its own voice, volume, starred sounds and loudness check.
 - Sound safety: a highest volume, quiet hours, a loudness setup for each toy that is asked for again on a new phone, a child lock and safety notes.
 - Light, dark, high contrast and bedtime-dim looks, five colours and three text sizes.
@@ -56,6 +56,7 @@ Nothing here has run on a real phone with a real Bluetooth speaker. The automate
 - the real mic-to-toy delay (Settings → Measure the delay reports it);
 - how the voices and sounds actually sound through a small speaker inside stuffing;
 - the remote speaker between two real devices: the delay it adds, whether an iPhone in speaker mode keeps playing through Bluetooth, and whether it keeps playing with the screen locked;
+- calm sounds with the screen off, above all on an iPhone, in Safari and from the home screen;
 - type to talk on a real phone: which voices it offers, whether they follow the pitch, how loud 60% is through the toy, and whether an iPhone keeps the Bluetooth speaker for it;
 - hands-free mode in a real room. Treat it as experimental until tried with the toy in place.
 
