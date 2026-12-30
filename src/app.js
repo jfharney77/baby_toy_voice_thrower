@@ -7,7 +7,7 @@ import { Soundboard } from "./audio/soundboard.js";
 import { HandsFreeController, TRIP_TEXT } from "./audio/hands-free.js";
 import { listMics, micErrorMessage, micSupported } from "./audio/devices.js";
 import { pickPreferredMic, looksBluetooth, assessRoute } from "./audio/route-check.js";
-import { loadSettings, saveSettings } from "./settings.js";
+import { loadSettings, movedSettings, saveSettings } from "./settings.js";
 import { $, bindHold, fillRange } from "./ui/dom.js";
 import { renderVoiceStrip, openVoices } from "./ui/voices.js";
 import { openSoundboard, renderQuickSounds, renderNowPlaying } from "./ui/soundboard.js";
@@ -22,7 +22,8 @@ import { openVoiceFromAddress } from "./ui/share.js";
 import { toast } from "./ui/toast.js";
 import { ToyBox } from "./profiles.js";
 import { renderToys } from "./ui/toys.js";
-import { Awake, registerWorker } from "./pwa.js";
+import { apple, Awake, registerWorker } from "./pwa.js";
+import { setAudioSession, showPlaying } from "./audio/session.js";
 import { MicWatch } from "./audio/mic-watch.js";
 import { ChildLock } from "./ui/child-lock.js";
 import { volumeCap, inQuietHours, quietStartsIn } from "./quiet-hours.js";
@@ -40,7 +41,7 @@ const TEST = params.has("test");
 
 const settings = loadSettings();
 const library = new VoiceLibrary(localStorage);
-const toys = new ToyBox(localStorage, { voiceId: library.get(settings.voiceId) ? settings.voiceId : "normal", volume: settings.volume });
+const toys = new ToyBox(localStorage, { voiceId: library.get(settings.voiceId) ? settings.voiceId : "normal", volume: settings.volume }, movedSettings());
 const engine = new Engine({ loopDelayMs: TEST ? Number(params.get("loop") || 0) : 0 });
 const speech = new Speech();
 const phrases = new Phrases(localStorage);
@@ -56,7 +57,7 @@ const app = {
   engine, library, settings, toys, speech, phrases, soundboard: null, handsFree: null, test: TEST,
   save: () => saveSettings(settings),
   preset: () => library.get(settings.voiceId) || library.get("normal"),
-  banner, clearBanner, ensureEngine, ensureMic, selectVoice, refresh, setMicWanted, openSpeaker,
+  banner, clearBanner, askLoudness, ensureEngine, ensureMic, selectVoice, refresh, setMicWanted, openSpeaker,
   setMicGain: (v) => {
     settings.micGain = v;
     app.save();
@@ -80,14 +81,19 @@ const app = {
   selectToy: (id) => {
     const toy = toys.select(id);
     if (!toy) return;
+    checkHandsFreeToy();
     settings.volume = toy.volume;
     app.applyVolume({ ramp: 0.4 });
     selectVoice(library.get(toy.voiceId) ? toy.voiceId : "normal");
+    askLoudness();
   },
-  restore: ({ settings: next, voices, stars, toys: box }) => {
-    app.handsFree.disable();
+  restore: ({ settings: next, samePhone, voices, stars, sounds, toys: box, phrases: lines }) => {
+    app.handsFree.forget(); // a toy in the backup can have the id of one here
     if (box) toys.replace(box.list, box.active);
+    else if (sounds) for (const t of toys.toys) toys.update(t.id, { sounds }); // a backup from before there were toys
+    if (!samePhone) toys.askUnchecked();
     library.replace(voices, stars);
+    if (lines) phrases.replace(lines);
     Object.assign(settings, next);
     if (!library.get(settings.voiceId)) settings.voiceId = "normal";
     app.save();
@@ -96,15 +102,22 @@ const app = {
     app.applySounds();
     engine.setMicGain(settings.micGain);
     app.look();
+    askLoudness();
   },
   applySounds: () => {
     if (!app.soundboard) return;
     app.soundboard.setLevel(settings.soundLevel);
-    app.soundboard.options = { repeat: settings.songRepeat, speed: { slow: 0.75, normal: 1, fast: 1.3 }[settings.songSpeed], instrument: settings.songInstrument };
+    app.soundboard.options = { repeat: settings.songRepeat, speed: { slow: 0.75, normal: 1, fast: 1.3 }[settings.songSpeed], instrument: settings.songInstrument, sleep: settings.sleepMinutes };
+  },
+  // With the microphone on, an iPhone plays through its own speaker instead of
+  // the Bluetooth toy, so let go of it before a sound. Talk turns it back on.
+  freeSpeaker: () => {
+    if (apple() && !app.remote.on && !app.handsFree.enabled && !engine.talking) engine.stopMic();
   },
   playSound: async (id) => {
     try {
       await ensureEngine();
+      app.freeSpeaker();
       app.soundboard.tap(id);
     } catch (err) {
       banner(err.message);
@@ -137,6 +150,7 @@ const app = {
     if (!line.trim()) return "Type something for the toy to say.";
     const volume = speechVolume(settings.volume, app.volumeCap());
     if (!volume) return "The toy volume is at zero. Turn it up to hear the toy.";
+    app.freeSpeaker();
     if (app.soundboard) app.soundboard.duck();
     app.sayVolume = volume;
     app.lastUse = Date.now();
@@ -153,14 +167,24 @@ app.handsFree = new HandsFreeController(engine, () => ({
   micId: engine.mic ? engine.mic.facts.micId : null,
   micGain: settings.micGain,
   presetBuiltIn: !!app.preset().builtIn,
+  toyId: toys.activeId,
 }));
+
+function checkHandsFreeToy() {
+  if (app.handsFree.checkToy()) {
+    banner(`Hands-free was switched off because the toy changed. Set it up again with ${toys.active.name}.`, { label: "Set up", run: () => openHandsFreeSetup(app) });
+  }
+}
 
 // --- Banner ------------------------------------------------------------------
 
 let bannerAction = null;
-function banner(text, action = null) {
+let bannerClosed = null;
+// `onClose` runs when the reader closes the message, not when it is replaced.
+function banner(text, action = null, onClose = null) {
   els.bannerText.textContent = text;
   bannerAction = action;
+  bannerClosed = onClose;
   els.bannerAction.hidden = !action;
   if (action) els.bannerAction.textContent = action.label;
   els.banner.hidden = false;
@@ -168,8 +192,13 @@ function banner(text, action = null) {
 function clearBanner() {
   els.banner.hidden = true;
   bannerAction = null;
+  bannerClosed = null;
 }
-els.bannerClose.addEventListener("click", clearBanner);
+els.bannerClose.addEventListener("click", () => {
+  const closed = bannerClosed;
+  clearBanner();
+  if (closed) closed();
+});
 els.bannerAction.addEventListener("click", () => {
   const a = bannerAction;
   clearBanner();
@@ -191,6 +220,7 @@ async function ensureEngine() {
       renderQuickSounds(app, els.quick);
       renderNowPlaying(app, els.now);
       awake.update();
+      carryCalm();
     });
     if (settings.remoteOn && remoteAvailable() && !app.remote.on) app.remote.start();
   }
@@ -255,17 +285,26 @@ engine.addEventListener("trip", () => {
   banner(TRIP_TEXT, { label: "Set up again", run: () => openHandsFreeSetup(app) });
   refresh();
 });
-engine.addEventListener("state", refresh);
+engine.addEventListener("state", () => {
+  refresh();
+  carryCalm();
+});
 
-// After a few talks, offer the loudness check once if it has not been done.
-function remindLoudness() {
-  if (settings.loudnessDone || settings.loudnessAsked) return;
-  settings.talkCount++;
-  if (settings.talkCount >= 3) {
-    settings.loudnessAsked = true;
-    banner("The toy sits close to your child's ear. Take a moment to set a safe loudness.", { label: "Set loudness", run: () => openLoudness(app) });
-  }
-  app.save();
+// Shows the message asking for the loudness check if the toy in use needs it,
+// and takes it down if not. Other messages may cover it, so it comes back after
+// each talk until the check is done or the message is closed.
+let asking = null;
+function askLoudness() {
+  const toy = toys.active;
+  const text = toys.toys.length > 1
+    ? `${toy.name} sits close to your child's ear. Take a moment to set a safe loudness for this toy.`
+    : "The toy sits close to your child's ear. Take a moment to set a safe loudness.";
+  const shown = !els.banner.hidden && els.bannerText.textContent === asking;
+  if (shown && toy.askIn === 0 && text === asking) return;
+  if (shown) clearBanner();
+  if (toy.askIn !== 0 || !els.banner.hidden) return;
+  asking = text;
+  banner(text, { label: "Set loudness", run: () => openLoudness(app) }, () => toys.update(toys.activeId, { askIn: null }));
 }
 
 const awake = new Awake(() => settings.wakeLock && (engine.micOn || (!!app.soundboard && app.soundboard.anyPlaying)));
@@ -275,7 +314,10 @@ engine.addEventListener("talk", (e) => {
   if (e.detail) speech.cancel(); // Talk comes first
   if (settings.vibrate && navigator.vibrate) navigator.vibrate(e.detail ? 18 : [18, 60, 18]);
   app.lastUse = Date.now();
-  if (!e.detail) remindLoudness();
+  if (!e.detail) {
+    toys.countTalk();
+    askLoudness();
+  }
   refresh();
 });
 
@@ -344,7 +386,7 @@ const hold = bindHold(els.talk, {
       app.save();
       const wasFirstRun = !settings.setupDone;
       const ok = await ensureMic();
-      if (ok && wasFirstRun && !TEST) openSetupCheck(app);
+      if (ok && wasFirstRun && !TEST && !lock.on) openSetupCheck(app);
       return;
     }
     if (app.soundboard) app.soundboard.duck();
@@ -482,8 +524,11 @@ typeBtn.addEventListener("click", () => openTypeToTalk(app));
 const showType = () => (typeBtn.hidden = !speech.available);
 speech.addEventListener("voices", showType);
 showType();
-const lock = new ChildLock($("#lock-btn"), [$(".top"), $("#type-btn"), els.dim, els.mic, els.toys, els.banner, $(".voices"), els.quick, $(".controls")]);
+const lock = new ChildLock($("#lock-btn"), [$(".top"), $("#type-btn"), els.dim, els.mic, els.toys, els.banner, $(".voices"), els.quick, $(".controls")], { onUnlock: () => openLink() });
 app.lock = lock;
+if (lock.restore() && !settings.speakerCode && !params.has("speaker")) toast("The child lock is still on. Hold the padlock for two seconds to unlock.", { ms: 5000 });
+// A voice link would open over the lock, so it waits.
+const openLink = () => lock.on || openVoiceFromAddress(app);
 bindKeys({
   active: () => !$("#app").hidden && !lock.on,
   press: () => hold.press(),
@@ -497,6 +542,19 @@ bindKeys({
 
 // --- Sleeping and waking -----------------------------------------------------
 
+// Gets a calm sound ready to carry on with the screen off, and stops the audio
+// clock when it ends there.
+function carryCalm() {
+  const board = app.soundboard;
+  if (!board) return;
+  const { calm } = board;
+  setAudioSession(calm && !engine.micOn ? "playback" : "auto");
+  showPlaying(calm ? calm.sound.name : null, () => board.stopAll());
+  if (!calm) engine.output.disarm();
+  else if (!document.hidden && !app.remote.on) engine.output.arm();
+  if (!calm && document.hidden && engine.running) setTimeout(() => document.hidden && !board.calm && engine.sleep(), 400);
+}
+
 let micBeforeSleep = false;
 document.addEventListener("visibilitychange", async () => {
   if (!engine.ready) return;
@@ -504,9 +562,20 @@ document.addEventListener("visibilitychange", async () => {
     speech.cancel();
     hold.release();
     app.handsFree.disable();
-    if (app.soundboard) app.soundboard.duck();
-    micBeforeSleep = (await engine.sleep()) || micBeforeSleep;
+    const board = app.soundboard;
+    if (board) board.duck();
+    const keepPlaying = !!board && !!board.calm;
+    if (keepPlaying) {
+      board.sleepOnClock();
+      const now = app.now(), quietIn = quietStartsIn(settings, now);
+      if (quietIn !== null) engine.output.lowerAt(settings.quietMax, quietIn * 60 - now.getSeconds());
+      engine.output.setBackground(true);
+    }
+    micBeforeSleep = (await engine.sleep({ keepPlaying })) || micBeforeSleep;
   } else {
+    if (app.soundboard) app.soundboard.sleepOffClock();
+    engine.output.setBackground(false);
+    app.applyVolume();
     try {
       await engine.start();
       if (micBeforeSleep && settings.micWanted) await ensureMic();
@@ -567,7 +636,7 @@ if (validCode(bootSpeaker) && remoteAvailable()) openSpeaker(bootSpeaker);
 // --- Other tabs, lost speakers, old browsers and surprises ---
 
 const tabs = linkTabs({
-  settings, library, toys,
+  settings, library, toys, phrases,
   onMicElsewhere: () => {
     if (!engine.micOn || engine.loopDelayMs) return;
     app.handsFree.disable();
@@ -576,11 +645,13 @@ const tabs = linkTabs({
     refresh();
   },
   onChange: () => {
+    checkHandsFreeToy();
     engine.setPreset(app.preset());
     engine.setMicGain(settings.micGain);
     app.applyVolume();
     app.applySounds();
     app.look();
+    askLoudness();
   },
 });
 
@@ -599,6 +670,8 @@ function watchSpeakers() {
 if (!window.AudioContext || !window.AudioWorkletNode) banner("This browser cannot run the voice changer. Try a current version of Safari or Chrome.");
 else if (!micSupported() && !engine.loopDelayMs) banner("The microphone does not work here because the page is not secure, or the browser blocks it. Sounds still work. To talk, open the app over HTTPS.");
 
+askLoudness();
+
 let surprised = false;
 function surprise(e) {
   const text = String((e.reason && e.reason.message) || e.message || "");
@@ -609,9 +682,9 @@ function surprise(e) {
 window.addEventListener("error", surprise);
 window.addEventListener("unhandledrejection", surprise);
 
-if (!settings.welcomed && !settings.setupDone && !$("#app").hidden && !location.hash) openWelcome(app);
+if (!settings.welcomed && !settings.setupDone && !$("#app").hidden && !location.hash && !lock.on) openWelcome(app);
 
 if (TEST) window.__vt = app;
 registerWorker(app);
-openVoiceFromAddress(app);
-window.addEventListener("hashchange", () => openVoiceFromAddress(app));
+openLink();
+window.addEventListener("hashchange", openLink);

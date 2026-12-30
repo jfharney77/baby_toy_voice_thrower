@@ -115,6 +115,35 @@ test("the sleep timer fades out, stops, and clears", async ({ page }) => {
   expect(await peakOver(page, 300)).toBeGreaterThan(0.004);
 });
 
+test("the sleep timer is remembered and starts with the first sound, in full", async ({ page }) => {
+  const errors = await open(page);
+  const left = () => page.evaluate(() => Math.round(window.__vt.soundboard.sleepLeftMs / 60000));
+  await page.locator("#sounds-btn").click();
+  await page.locator('[data-tab="calm"]').click();
+  await page.locator('#sleep-choice [data-value="30"]').click();
+  await expect(page.locator("#sleep-note")).toContainText("stop 30 min after they start");
+  expect(await left()).toBe(0); // nothing plays yet
+  await page.reload();
+  await page.waitForFunction(() => !!window.__vt);
+  await page.evaluate(() => window.__vt.playSound("rain"));
+  await expect(page.locator("#now-playing")).toContainText("Stops in 30 min");
+  // Another sound lets it run on; starting again from silence starts it again.
+  await page.evaluate(() => (window.__vt.soundboard.sleep.ends -= 20 * 60000));
+  await page.evaluate(() => window.__vt.playSound("fan"));
+  expect(await left()).toBe(10);
+  await page.locator("#now-stop").click();
+  await page.evaluate(() => window.__vt.playSound("twinkle"));
+  await expect.poll(left).toBe(30);
+  await page.locator("#sounds-btn").click();
+  await page.locator('[data-tab="calm"]').click();
+  await page.locator('#sleep-choice [data-value="0"]').click();
+  expect(await page.evaluate(() => [window.__vt.soundboard.sleep, window.__vt.settings.sleepMinutes])).toEqual([null, 0]);
+  await page.locator("#sounds-stop").click();
+  await page.locator('[data-sound="rain"]').click();
+  expect(await left()).toBe(0);
+  expect(errors).toEqual([]);
+});
+
 test("speed and instrument change the next song, and Play all moves on", async ({ page }) => {
   await open(page);
   await page.locator("#sounds-btn").click();

@@ -40,12 +40,22 @@ Size is a rough guess at implementation effort, including tests and iteration. L
 | 08 | [Setup check and mic picker](08-setup-check-and-mic-picker.md) | Small | baseline |
 | 09 | [Type-to-talk](09-type-to-talk.md) | Small | baseline |
 | 10 | [Toy profiles and talk-button ergonomics](10-toy-profiles-and-talk-ergonomics.md) | Small | baseline |
+| 11 | [Hands-free setup for each toy](11-hands-free-setup-for-each-toy.md) | Small | 04, 10 |
+| 12 | [Calm sounds with the screen off](12-calm-sounds-with-the-screen-off.md) | Small | 03, 06, 07 |
+| 13 | [Quick phrases in the backup](13-phrases-in-the-backup.md) | Small | 09 |
+| 14 | [Microphone off for sounds on an iPhone](14-iphone-microphone-off-for-sounds.md) | Small | 03, 08, 09 |
+| 15 | [Child lock after a reload](15-child-lock-after-a-reload.md) | Small | 10 |
+| 16 | [Publish only after the tests pass](16-publish-after-tests.md) | Small | 05 |
+| 17 | [Remembered sleep timer](17-remembered-sleep-timer.md) | Small | 03, 12 |
+| 18 | [Quick phrases in two tabs](18-phrases-in-two-tabs.md) | Small | 09 |
 
 ## Status
 
-Built and tested: the baseline app and 01 to 10. 09 was built in December 2026; the loudness setup has no spoken pass yet (Settings → Typed speech has a Preview instead). Specs 06 and 10 were built as improvements 061 to 070 and 021 to 023 in `../improvements/`.
+Built and tested: the baseline app and 01 to 18. 11 to 18 were built on 2026-12-29 and are untested on a real phone. 09 was built in December 2026; the loudness setup has no spoken pass yet (Settings → Typed speech has a Preview instead). Specs 06 and 10 were built as improvements 061 to 070 and 021 to 023 in `../improvements/`.
 
 Added without a spec: a remote speaker (talk on one device, play on another over WebRTC), described in `../README.md`. It needs a small pairing server, so it sets aside the brief's "no server" rule; the server never receives audio.
+
+Specs 11 to 18 describe the app as it was built.
 
 Where the build differs from the spec as written:
 

@@ -238,3 +238,29 @@ test("type to talk: voices that arrive late show the button", async ({ page }) =
   }, VOICES);
   await expect(page.locator("#type-btn")).toBeVisible();
 });
+
+test("type to talk: two tabs add to the same phrases, and an open sheet follows", async ({ page, context }) => {
+  const errors = await openWith(page);
+  const two = await context.newPage();
+  await openWith(two);
+  await page.locator("#type-btn").click();
+  await two.locator("#type-btn").click();
+  const add = async (tab, text) => {
+    await tab.locator("#phrase-add").click();
+    await tab.locator("#phrase-text").fill(text);
+    await tab.locator("#phrase-save").click();
+  };
+  await add(page, "From one");
+  await expect(two.locator("#phrase-chips")).toContainText("From one");
+  // An editor open on a phrase that the other tab moves still changes that phrase.
+  await two.locator("[data-phrase]", { hasText: "From one" }).click({ button: "right" });
+  await page.evaluate(() => window.__vt.phrases.remove(0));
+  await expect(two.locator("#phrase-chips")).not.toContainText("Hello");
+  await two.locator("#phrase-text").fill("From both");
+  await two.locator("#phrase-save").click();
+  await expect(page.locator("#phrase-chips")).toContainText("From both");
+  await expect(page.locator("#phrase-chips")).not.toContainText("From one");
+  await add(page, "Last");
+  expect(await two.evaluate(() => JSON.parse(localStorage.getItem("vt.phrases.v1")).list)).toEqual(["I love you", "Peekaboo!", "Time for bed", "Where's your nose?", "Yay!", "From both", "Last"]);
+  expect(errors).toEqual([]);
+});

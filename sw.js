@@ -2,7 +2,7 @@
 // The version and file list are written by `npm run sw`; do not edit them.
 
 // BEGIN GENERATED
-const VERSION = "4b39fb8db519";
+const VERSION = "400b8410a1ca";
 const FILES = [
   "icons/icon-180.png",
   "icons/icon-192.png",
@@ -39,6 +39,7 @@ const FILES = [
   "src/audio/output-watch.js",
   "src/audio/output.js",
   "src/audio/route-check.js",
+  "src/audio/session.js",
   "src/audio/soundboard.js",
   "src/audio/sounds/animals.js",
   "src/audio/sounds/calm.js",

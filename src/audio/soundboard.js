@@ -61,7 +61,7 @@ export class Soundboard extends EventTarget {
     this.fade.connect(this.level).connect(dest);
     this.calm = null; // { sound, source, gain }
     this.sleep = null; // { minutes, ends, fading, timer }
-    this.options = { repeat: false, speed: 1, instrument: "box" };
+    this.options = { repeat: false, speed: 1, instrument: "box", sleep: 0 };
     this.playAll = false;
     this.talking = false;
     this.song = null; // { tune, timer }: also set during the pause before a repeat
@@ -119,6 +119,7 @@ export class Soundboard extends EventTarget {
   // Endless sounds: one at a time, fading in over a second.
   toggleCalm(sound) {
     const same = this.calm && this.calm.sound.id === sound.id;
+    if (!same) this._startSleep();
     this.stopCalm();
     if (!same) {
       const { ctx } = this;
@@ -161,8 +162,37 @@ export class Soundboard extends EventTarget {
     this._changed();
   }
 
+  // The remembered timer starts with the first song or calm sound, in full.
+  // Going from one to another lets it run on.
+  _startSleep() {
+    if (!this.current.length && this.options.sleep) this.setSleep(this.options.sleep);
+  }
+
   get sleepLeftMs() {
     return this.sleep ? Math.max(0, this.sleep.ends - Date.now()) : 0;
+  }
+
+  // While the page is hidden its timers may stop, so the fade goes on the audio
+  // clock: whatever still plays goes quiet on time.
+  sleepOnClock() {
+    if (!this.sleep) return;
+    const t = this.ctx.currentTime, end = t + this.sleepLeftMs / 1000, g = this.fade.gain, now = g.value;
+    g.cancelScheduledValues(t);
+    g.setValueAtTime(now, t);
+    g.setValueAtTime(now, Math.max(t, end - SLEEP_FADE));
+    g.linearRampToValueAtTime(0, end);
+    this.sleep.fading = true;
+  }
+
+  // Back on screen. A timer that ran out meanwhile stops the sound at once.
+  sleepOffClock() {
+    if (!this.sleep) return;
+    this.sleep.fading = false;
+    if (this.sleepLeftMs > SLEEP_FADE * 1000) {
+      const t = this.ctx.currentTime;
+      this.fade.gain.cancelScheduledValues(t);
+      this.fade.gain.setTargetAtTime(1, t, 0.05);
+    } else this._sleepTick();
   }
 
   _sleepTick() {
@@ -189,6 +219,7 @@ export class Soundboard extends EventTarget {
   toggleMelody(tune) {
     this.playAll = false;
     const same = this.song && this.song.tune.id === tune.id;
+    if (!same) this._startSleep();
     this.stopSong();
     if (!same) this._playSong(tune);
     this._changed();
@@ -210,6 +241,7 @@ export class Soundboard extends EventTarget {
 
   // Runs through the songs in order.
   startAll() {
+    this._startSleep();
     this.stopSong();
     this.playAll = true;
     this._playSong(MELODIES[0]);

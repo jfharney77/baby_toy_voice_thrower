@@ -24,7 +24,7 @@ test("finishing a check updates its entry at once", async ({ page }) => {
 
 test("a problem report has the version and no names or codes", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await open(page, { settings: { setupDone: true, remoteCode: "SECRETAB" } });
+  await open(page, { settings: { setupDone: true, remoteCode: "SECRETAB", phoneId: "f00d" } });
   await micOn(page);
   await page.evaluate(() => window.__vt.toys.update("toy-1", { name: "Rosebud" }));
   await page.locator("#settings-btn").click();
@@ -33,5 +33,5 @@ test("a problem report has the version and no names or codes", async ({ page, co
   const text = await page.evaluate(() => navigator.clipboard.readText());
   expect(text).toMatch(/Toy Voice \d/);
   expect(text).toContain("contextRate");
-  for (const secret of ["SECRETAB", "Rosebud", "remoteCode", "micId"]) expect(text).not.toContain(secret);
+  for (const secret of ["SECRETAB", "Rosebud", "remoteCode", "micId", "f00d", "phoneId"]) expect(text).not.toContain(secret);
 });

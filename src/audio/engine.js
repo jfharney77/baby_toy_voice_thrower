@@ -7,6 +7,7 @@ import { Output } from "./output.js";
 import { VoicePath } from "./chain.js";
 import { babble } from "./babble.js";
 import { openMic } from "./devices.js";
+import { setAudioSession } from "./session.js";
 
 const moduleUrl = (name) => new URL(`./worklets/${name}`, import.meta.url).href;
 
@@ -106,6 +107,7 @@ export class Engine extends EventTarget {
     await this.start();
     if (this.loopDelayMs > 0) return this.mic.facts;
     this.stopMic();
+    setAudioSession("auto"); // the microphone does not work in the music state
     const { stream, track, facts } = await openMic(deviceId);
     this.stopPreview();
     const source = new MediaStreamAudioSourceNode(this.ctx, { mediaStream: stream });
@@ -133,14 +135,15 @@ export class Engine extends EventTarget {
     this.dispatchEvent(new CustomEvent("state"));
   }
 
-  // Page hidden: let go of the mic and stop the clock.
-  async sleep() {
+  // Page hidden: let go of the mic and stop the clock, unless something is to
+  // keep playing.
+  async sleep({ keepPlaying = false } = {}) {
     this.stopPreview();
     this.setTalk(false);
     this.setHandsFree({ enabled: false });
     const hadMic = this.micOn && this.loopDelayMs === 0;
     this.stopMic();
-    if (this.ctx && this.ctx.state === "running") await this.ctx.suspend();
+    if (!keepPlaying && this.ctx && this.ctx.state === "running") await this.ctx.suspend();
     return hadMic;
   }
 

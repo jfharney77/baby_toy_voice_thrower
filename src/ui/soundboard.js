@@ -1,10 +1,11 @@
-// Soundboard sheet: tabs of large tiles, and the starred sounds shown on the
-// main screen.
+// Soundboard sheet: tabs of large tiles, and the starred sounds of the toy in
+// use, shown on the main screen.
 
 import { h, openSheet } from "./dom.js";
 import { rove } from "./rove.js";
 import { slider, switchRow, choice } from "./controls.js";
 import { GROUPS, findSound } from "../audio/soundboard.js";
+import { apple } from "../pwa.js";
 import { INSTRUMENTS } from "../audio/synth/sequencer.js";
 
 export function timeLeft(ms) {
@@ -15,7 +16,7 @@ export function timeLeft(ms) {
 const QUICK = 4;
 let lastTab = "animals";
 
-const starred = (app) => app.settings.starSounds.map(findSound).filter(Boolean);
+const starred = (app) => app.toys.active.sounds.map(findSound).filter(Boolean);
 
 export function renderQuickSounds(app, el) {
   const list = starred(app).slice(0, QUICK);
@@ -61,18 +62,16 @@ export function openSoundboard(app) {
 
   const tile = (sound) => {
     const star = h("button", {
-      class: "fav", type: "button", text: "⭐", "aria-label": `Star ${sound.name}`, "aria-pressed": String(s.starSounds.includes(sound.id)), dataset: { star: sound.id },
+      class: "fav", type: "button", text: "⭐", "aria-label": `Star ${sound.name}`, "aria-pressed": String(app.toys.active.sounds.includes(sound.id)), dataset: { star: sound.id },
       onclick: () => {
-        const on = s.starSounds.includes(sound.id);
-        s.starSounds = on ? s.starSounds.filter((id) => id !== sound.id) : [...s.starSounds, sound.id].slice(-40);
-        app.save();
+        app.toys.toggleSound(sound.id);
         app.refresh();
         if (lastTab === "starred") draw();
-        else star.setAttribute("aria-pressed", String(!on));
+        else star.setAttribute("aria-pressed", String(app.toys.active.sounds.includes(sound.id)));
       },
     });
     return h("div", { class: "tile-cell" }, h("button", {
-      class: "tile", type: "button", dataset: { sound: sound.id, group: sound.group }, "aria-label": sound.name, onclick: () => board.tap(sound.id),
+      class: "tile", type: "button", dataset: { sound: sound.id, group: sound.group }, "aria-label": sound.name, onclick: () => app.playSound(sound.id),
     }, h("span", { class: "emoji", text: sound.emoji, "aria-hidden": "true" }), h("span", { class: "name", text: sound.name }), h("span", { class: "bar", "aria-hidden": "true" })), star);
   };
 
@@ -92,15 +91,23 @@ export function openSoundboard(app) {
       h("div", { class: "art", "aria-hidden": "true", text: "⭐" }),
       h("p", { text: "No starred sounds yet. Tap the star on any sound to keep it here." }))]));
     extras.replaceChildren(...(lastTab === "songs" ? [
-      h("div", { class: "row" }, h("button", { class: "pill", type: "button", id: "play-all", text: "▶ Play all songs", onclick: () => board.startAll() })),
+      h("div", { class: "row" }, h("button", { class: "pill", type: "button", id: "play-all", text: "▶ Play all songs", onclick: () => {
+        app.freeSpeaker();
+        board.startAll();
+      } })),
       switchRow("Repeat", s.songRepeat, set("songRepeat"), { id: "song-repeat" }),
       choice("Speed of the next song", [["slow", "Slow"], ["normal", "Normal"], ["fast", "Fast"]], s.songSpeed, set("songSpeed"), { id: "song-speed" }),
       choice("Instrument for the next song", Object.entries(INSTRUMENTS).map(([id, i]) => [id, i.name]), s.songInstrument, set("songInstrument"), { id: "song-instrument" }),
     ] : []));
     if (lastTab === "songs" || lastTab === "calm") {
-      const on = board.sleep ? board.sleep.minutes : 0;
-      extras.append(choice("Stop after", [[0, "Never"], [15, "15 min"], [30, "30 min"], [60, "1 hour"]], on, (v) => board.setSleep(v), { id: "sleep-choice" }), sleepNote);
+      extras.append(choice("Stop after", [[0, "Never"], [15, "15 min"], [30, "30 min"], [60, "1 hour"]], s.sleepMinutes, (v) => {
+        set("sleepMinutes")(v);
+        board.setSleep(board.current.length ? v : 0); // otherwise it starts with the next sound
+      }, { id: "sleep-choice" }), sleepNote);
     }
+    if (lastTab === "calm") extras.append(h("p", { class: "muted", id: "calm-note", text: apple()
+      ? "With the screen on, calm sounds play until you stop them. When it locks, or you open another app, an iPhone or iPad may stop them, and this app cannot prevent that. To be sure, leave the screen on. The microphone always turns off."
+      : "Calm sounds carry on with the screen off or in another app until you stop them. The microphone always turns off." }));
     onChange();
   }
 
@@ -120,7 +127,8 @@ export function openSoundboard(app) {
   };
   function onChange() {
     stop.hidden = !board.anyPlaying;
-    sleepNote.textContent = board.sleep ? `Fades out and stops in ${timeLeft(board.sleepLeftMs)}. Keep this page open.` : "";
+    sleepNote.textContent = board.sleep ? `Fades out and stops in ${timeLeft(board.sleepLeftMs)}. Keep this page open.`
+      : s.sleepMinutes ? `Songs and calm sounds stop ${s.sleepMinutes === 60 ? "1 hour" : `${s.sleepMinutes} min`} after they start, every time.` : "";
     for (const t of grid.querySelectorAll(".tile")) {
       const on = board.isPlaying(t.dataset.sound);
       t.classList.toggle("playing", on);
@@ -134,6 +142,7 @@ export function openSoundboard(app) {
   openSheet("Sounds", [
     tabs, grid, extras, level,
     h("p", { class: "muted", text: "These play through the toy without the microphone. The first four starred sounds also sit under the Talk button." }),
+    app.toys.toys.length > 1 ? h("p", { class: "muted", id: "sounds-toy", text: `Stars are kept for each toy. These are for ${app.toys.active.name}.` }) : null,
     h("div", { class: "sticky-stop" }, stop),
   ], { id: "sounds-sheet", onClose: () => {
     board.removeEventListener("change", onChange);

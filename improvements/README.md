@@ -1,8 +1,8 @@
 # Improvements
 
-100 improvements to Toy Voice, 39 of them visual, built in batches of five. Each has its own spec. `LOG.md` records what was built in each batch and what is left.
+Improvements to Toy Voice. The first 100, 39 of them visual, were built in batches of five; later ones follow from 101. Each has its own spec. `LOG.md` records what was built in each batch and what is left.
 
-Built: 100 of 100.
+Built: 103 of 103.
 
 | # | Improvement | Kind | Batch | Status |
 |---|---|---|---|---|
@@ -106,3 +106,6 @@ Built: 100 of 100.
 | 098 | [Welcome screen](098-welcome-screen.md) | Visual | 20 | Built |
 | 099 | [Speaker disconnected notice](099-speaker-disconnected-notice.md) | Function | 20 | Built |
 | 100 | [Friendly empty and error states](100-friendly-empty-and-error-states.md) | Visual | 20 | Built |
+| 101 | [Loudness check for each toy](101-loudness-check-for-each-toy.md) | Function | 21 | Built |
+| 102 | [Quick sounds for each toy](102-quick-sounds-for-each-toy.md) | Function | 21 | Built |
+| 103 | [Loudness check on a new phone](103-loudness-check-on-a-new-phone.md) | Function | 21 | Built |

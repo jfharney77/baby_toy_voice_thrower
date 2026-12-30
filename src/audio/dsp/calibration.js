@@ -87,9 +87,10 @@ export function computeCalibration({ ambient, noiseIn, noiseOut, talkIn, talkOut
 
 // A calibration stops being trustworthy when anything that raises the loop
 // gain changes. Lowering the volume only makes things safer.
-export function calibrationStillValid(cal, { volume, micId, micGain = 1, presetBuiltIn }) {
+export function calibrationStillValid(cal, { volume, micId, micGain = 1, presetBuiltIn, toyId }) {
   if (!cal || !cal.ok) return false;
   if (volume > cal.volume + 1e-6) return false;
+  if (toyId !== cal.toyId) return false; // another speaker, in another place
   if (micId !== cal.micId) return false;
   if (micGain !== (cal.micGain ?? 1)) return false; // changes how much of the toy comes back
   if (!presetBuiltIn && !cal.presetWasCustom) return false;

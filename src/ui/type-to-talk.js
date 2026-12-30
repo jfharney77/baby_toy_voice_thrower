@@ -32,9 +32,10 @@ export function openTypeToTalk(app) {
 
   // index is a phrase's place in the list, or -1 for a new one.
   const openEditor = (index, start = "") => {
+    const was = phrases.list[index]; // the list may change in another tab meanwhile
     const input = h("input", {
       class: "text-input", id: "phrase-text", type: "text", maxlength: String(MAX_PHRASE), autocomplete: "off",
-      "aria-label": index < 0 ? "New phrase" : "Phrase", value: index < 0 ? start : phrases.list[index],
+      "aria-label": index < 0 ? "New phrase" : "Phrase", value: index < 0 ? start : was,
     });
     const problem = h("p", { class: "notice", role: "status", hidden: true });
     const close = () => {
@@ -42,10 +43,11 @@ export function openTypeToTalk(app) {
       editor.replaceChildren();
     };
     const save = () => {
-      const ok = index < 0 ? phrases.add(input.value) : phrases.edit(index, input.value);
+      const at = index < 0 ? -1 : phrases.list.indexOf(was);
+      const ok = at < 0 ? phrases.add(input.value) : phrases.edit(at, input.value);
       if (!ok) {
         problem.textContent = !input.value.trim() ? "Type a phrase first."
-          : index < 0 && phrases.list.length >= MAX_PHRASES ? `There is room for ${MAX_PHRASES} phrases. Delete one first.`
+          : at < 0 && phrases.list.length >= MAX_PHRASES ? `There is room for ${MAX_PHRASES} phrases. Delete one first.`
           : "That phrase is already in the list.";
         problem.hidden = false;
         return;
@@ -67,7 +69,7 @@ export function openTypeToTalk(app) {
       h("div", { class: "row" },
         h("button", { class: "pill primary", type: "button", id: "phrase-save", text: "Save", onclick: save }),
         index < 0 ? null : h("button", { class: "pill quiet", type: "button", id: "phrase-delete", text: "Delete", onclick: () => {
-          phrases.remove(index);
+          phrases.remove(phrases.list.indexOf(was));
           close();
           drawChips();
         } }),
@@ -126,6 +128,7 @@ export function openTypeToTalk(app) {
   });
   stopBtn.addEventListener("click", () => speech.cancel());
   speech.addEventListener("change", drawStop);
+  phrases.addEventListener("change", drawChips);
 
   drawChips();
   drawStop();
@@ -140,7 +143,10 @@ export function openTypeToTalk(app) {
     h("p", { class: "muted", text: phrases.name
       ? `Write {name} in a phrase to say ${phrases.name}.`
       : "Write {name} in a phrase to say your child's name. Set the name in Settings, under Typed speech." }),
-  ], { id: "type-sheet", onClose: () => speech.removeEventListener("change", drawStop) });
+  ], { id: "type-sheet", onClose: () => {
+    speech.removeEventListener("change", drawStop);
+    phrases.removeEventListener("change", drawChips);
+  } });
   field.focus();
   return sheet;
 }

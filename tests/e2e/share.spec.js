@@ -62,13 +62,16 @@ test("a backup saved here loads again; a bad file changes nothing", async ({ pag
   await open(page);
   await makeVoice(page);
   await page.keyboard.press("Escape");
+  await page.evaluate(() => window.__vt.phrases.replace({ list: ["Night night"], name: "Robin" }));
   await page.locator("#settings-btn").click();
+  await expect(page.locator("#data-card")).toContainText("child's name, it is in the file");
   const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#backup-save").click()]);
   expect(download.suggestedFilename()).toMatch(/^toy-voice-backup-\d{4}-\d\d-\d\d\.json$/);
   const path = await download.path();
   await page.evaluate(() => {
     window.__vt.library.remove(window.__vt.library.custom[0].id);
     window.__vt.selectVoice("bear");
+    window.__vt.phrases.replace({ list: [], name: "" });
   });
   await page.locator("#backup-file").setInputFiles({ name: "x.json", mimeType: "application/json", buffer: Buffer.from("{}") });
   await expect(page.locator(".toast")).toContainText("not a Toy Voice backup");
@@ -79,6 +82,7 @@ test("a backup saved here loads again; a bad file changes nothing", async ({ pag
   expect(asked[0]).toContain("This backup has 1 voice of your own and 1 toy.");
   expect(asked[0]).toContain("now: 0 voices of your own");
   expect(await page.evaluate(() => [window.__vt.library.custom.length, window.__vt.preset().name])).toEqual([1, "My Normal"]);
+  expect(await page.evaluate(() => [window.__vt.phrases.list, window.__vt.phrases.name])).toEqual([["Night night"], "Robin"]);
 });
 
 test("a voice link can be pasted where a code goes", async ({ page }) => {

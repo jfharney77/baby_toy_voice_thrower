@@ -15,11 +15,13 @@ const SCHEMA = {
   micId: [null, (v) => v === null || text(500)(v)],
   voiceId: ["normal", text(40)],
   setupDone: [false, bool],
-  loudnessDone: [false, bool],
   micWanted: [true, bool],
   remoteOn: [false, bool],
   remoteCode: ["", text(12)],
   speakerCode: ["", text(12)],
+  // A random name for this phone, made when it first saves a backup, so that
+  // loading the backup can tell whether it came from here.
+  phoneId: ["", text(40)],
   // Look
   theme: ["auto", oneOf("auto", "light", "dark")],
   dim: [false, bool],
@@ -36,8 +38,8 @@ const SCHEMA = {
   // Voices and sounds
   recents: [[], ids(8)],
   voiceSort: ["suggested", oneOf("suggested", "name", "pitch")],
-  starSounds: [[], ids(40)],
   soundLevel: [1, num(0, 1)],
+  sleepMinutes: [0, oneOf(0, 15, 30, 60)],
   songRepeat: [false, bool],
   songSpeed: ["normal", oneOf("slow", "normal", "fast")],
   songInstrument: ["box", oneOf("box", "flute", "marimba")],
@@ -47,22 +49,35 @@ const SCHEMA = {
   quietFrom: ["19:30", time],
   quietTo: ["07:00", time],
   quietMax: [0.4, num(0.1, 1)],
-  talkCount: [0, num(0, 1e9)],
-  loudnessAsked: [false, bool],
   welcomed: [false, bool],
-  // When each check was last finished, in milliseconds.
+  // When each check was last finished, in milliseconds. The loudness check is kept with each toy.
   setupAt: [0, num(0, 1e15)],
-  loudnessAt: [0, num(0, 1e15)],
   delayAt: [0, num(0, 1e15)],
 };
 
+// Whether a stored value is there and makes sense.
+export const goodSetting = (key, v) => v !== undefined && SCHEMA[key][1](v);
+
 export function cleanSettings(data) {
   const out = {};
-  for (const [key, [fallback, ok]] of Object.entries(SCHEMA)) {
+  for (const [key, [fallback]] of Object.entries(SCHEMA)) {
     const v = data && typeof data === "object" ? data[key] : undefined;
-    out[key] = v !== undefined && ok(v) ? v : Array.isArray(fallback) ? [...fallback] : fallback;
+    out[key] = goodSetting(key, v) ? v : Array.isArray(fallback) ? [...fallback] : fallback;
   }
   return out;
+}
+
+// Settings that have since moved to each toy, as an older version stored them.
+// They go from storage the next time settings are saved.
+const MOVED = ["loudnessDone", "loudnessAt", "loudnessAsked", "starSounds"];
+
+export function movedSettings(storage = globalThis.localStorage) {
+  try {
+    const data = JSON.parse(storage.getItem(SETTINGS_KEY)) || {};
+    return Object.fromEntries(MOVED.filter((k) => data[k] !== undefined).map((k) => [k, data[k]]));
+  } catch {
+    return {};
+  }
 }
 
 export function loadSettings(storage = globalThis.localStorage) {

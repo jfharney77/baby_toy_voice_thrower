@@ -16,7 +16,7 @@ export const TRIP_TEXT =
   "Hands-free turned itself off because the toy's sound was looping back into the phone. Hold the button to talk, or move the toy further away and set hands-free up again.";
 
 export class HandsFreeController {
-  // context(): { volume, micId, micGain, presetBuiltIn }
+  // context(): { volume, micId, micGain, presetBuiltIn, toyId }
   constructor(engine, context) {
     this.engine = engine;
     this.context = context;
@@ -61,6 +61,7 @@ export class HandsFreeController {
     this.busy = true;
     this._cancel = false;
     this.disable();
+    const { toyId } = this.context();
     this.engine.setTalk(false);
     try {
       onStep("quiet");
@@ -74,7 +75,7 @@ export class HandsFreeController {
         ambient: ambient.in, noiseIn: noise.in, noiseOut: noise.out, talkIn: talk.in, talkOut: talk.out,
       });
       const ctx = this.context();
-      this.cal = { ...result, volume: ctx.volume, micId: ctx.micId, micGain: ctx.micGain, presetWasCustom: !ctx.presetBuiltIn };
+      this.cal = { ...result, volume: ctx.volume, micId: ctx.micId, micGain: ctx.micGain, presetWasCustom: !ctx.presetBuiltIn, toyId };
       return this.cal;
     } catch (err) {
       this.engine.setCalibration("off");
@@ -105,6 +106,22 @@ export class HandsFreeController {
   setMuted(muted) {
     this.muted = !!muted;
     if (this.enabled) this.engine.setHandsFree({ muted: this.muted });
+  }
+
+  // Drops the setup, so hands-free asks for a new one.
+  forget() {
+    this.disable();
+    this.cal = null;
+  }
+
+  // Call after the toy in use may have changed. A setup is dropped for good
+  // when it was made with another toy: coming back to that toy later does not
+  // mean it is still in the same place. Returns true if hands-free was on.
+  checkToy() {
+    if (!this.cal || this.cal.toyId === this.context().toyId) return false;
+    const was = this.enabled;
+    this.forget();
+    return was;
   }
 
   // Call after the volume, voice or microphone changes. Returns true if
